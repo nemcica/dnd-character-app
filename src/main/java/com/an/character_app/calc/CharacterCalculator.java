@@ -90,6 +90,13 @@ public final class CharacterCalculator {
         return 10 + skillModifier;
     }
 
+    public static boolean isWeaponProficient(Set<WeaponTrainingRuleFacts> rules, WeaponFacts weapon) {
+        return rules.stream().anyMatch(rule ->
+                rule.category() == weapon.category()
+                        && (rule.requiredProperty() == null
+                        || weapon.properties().contains(rule.requiredProperty())));
+    }
+
     public static CalculatedStats calculate(CharacterInput characterInput) {
         int proficiencyBonus = proficiencyBonus(characterInput.level());
 

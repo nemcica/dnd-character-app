@@ -5,7 +5,10 @@ import com.an.character_app.character.model.PlayerCharacter;
 import com.an.character_app.rules.model.*;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
@@ -192,5 +195,33 @@ class CharacterInputMapperTest {
 
         assertThat(CharacterInputMapper.toInput(pc).armorTraining())
                 .containsExactlyInAnyOrder(ArmorCategory.LIGHT, ArmorCategory.SHIELD);
+    }
+
+    private WeaponTrainingRule rule(WeaponCategory category, WeaponProperty property) {
+        WeaponTrainingRule r = mock(WeaponTrainingRule.class);
+        when(r.getCategory()).thenReturn(category);
+        when(r.getRequiredProperty()).thenReturn(property);
+        return r;
+    }
+
+    @Test
+    void weaponTrainingIsSortedByCategoryThenPropertyWithNullFirst() {
+        Set<WeaponTrainingRule> scrambled = new LinkedHashSet<>(List.of(
+                rule(WeaponCategory.MARTIAL, WeaponProperty.LIGHT),
+                rule(WeaponCategory.MARTIAL, null),
+                rule(WeaponCategory.SIMPLE, null),
+                rule(WeaponCategory.MARTIAL, WeaponProperty.FINESSE)));
+
+        assertThat(CharacterInputMapper.toWeaponTrainingFacts(scrambled))
+                .containsExactly(
+                        new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+                        new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null),
+                        new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE),
+                        new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.LIGHT));
+    }
+
+    @Test
+    void noWeaponTrainingGivesAnEmptyList() {
+        assertThat(CharacterInputMapper.toWeaponTrainingFacts(Set.of())).isEmpty();
     }
 }

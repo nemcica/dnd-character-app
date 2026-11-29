@@ -6,10 +6,7 @@ import com.an.character_app.character.model.PlayerCharacter;
 import com.an.character_app.character.model.SkillProficiencyGrant;
 import com.an.character_app.rules.model.*;
 
-import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 public class CharacterInputMapper {
@@ -62,6 +59,18 @@ public class CharacterInputMapper {
                 armorFacts,
                 armorTraining
         );
+    }
+
+    private static final Comparator<WeaponTrainingRuleFacts> WEAPON_TRAINING_ORDER =
+            Comparator.comparing(WeaponTrainingRuleFacts::category)
+                    .thenComparing(WeaponTrainingRuleFacts::requiredProperty,
+                            Comparator.nullsFirst(Comparator.naturalOrder()));
+
+    public static List<WeaponTrainingRuleFacts> toWeaponTrainingFacts(Set<WeaponTrainingRule> rules) {
+        return rules.stream()
+                .map(r -> new WeaponTrainingRuleFacts(r.getCategory(), r.getRequiredProperty()))
+                .sorted(WEAPON_TRAINING_ORDER)
+                .toList();
     }
 
 }

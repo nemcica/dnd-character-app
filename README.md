@@ -76,7 +76,7 @@ mvn verify
 
 ```json
 {
-  "id": 3,
+  "id": 4,
   "name": "Tom",
   "level": 5,
   "speciesName": "Human",
@@ -155,7 +155,10 @@ mvn verify
     "initiative": 2,
     "passivePerception": 13,
     "passiveInsight": 10,
-    "passiveInvestigation": 11
+    "passiveInvestigation": 11,
+    "armorWarnings": [
+      "STEALTH_DISADVANTAGE"
+    ]
   },
   "toolProficiencies": [
     "DICE"
@@ -165,6 +168,16 @@ mvn verify
     "MEDIUM",
     "HEAVY",
     "SHIELD"
+  ],
+  "weaponTraining": [
+    {
+      "category": "SIMPLE",
+      "requiredProperty": null
+    },
+    {
+      "category": "MARTIAL",
+      "requiredProperty": null
+    }
   ]
 }
 ```

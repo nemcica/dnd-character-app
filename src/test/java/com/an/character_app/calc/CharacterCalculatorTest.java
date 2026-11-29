@@ -1,18 +1,12 @@
 package com.an.character_app.calc;
 
-import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.ArmorCategory;
-import com.an.character_app.rules.model.ProficiencyLevel;
-import com.an.character_app.rules.model.Skill;
+import com.an.character_app.rules.model.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import static com.an.character_app.calc.CharacterCalculator.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -299,5 +293,61 @@ class CharacterCalculatorTest {
                 .contains(ArmorWarning.STR_REQUIREMENT);
         assertThat(CharacterCalculator.calculate(input(CHAIN_MAIL, heavy, 12, 10, Map.of(Ability.STR, 1))).armorWarnings())
                 .doesNotContain(ArmorWarning.STR_REQUIREMENT);
+    }
+
+    private static final Set<WeaponTrainingRuleFacts> FIGHTER_RULES = Set.of(
+            new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+            new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null));
+
+    private static final Set<WeaponTrainingRuleFacts> WIZARD_RULES = Set.of(
+            new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null));
+
+    private static final Set<WeaponTrainingRuleFacts> ROGUE_RULES = Set.of(
+            new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+            new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE),
+            new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.LIGHT));
+
+    private static WeaponFacts weapon(WeaponCategory category, WeaponProperty... properties) {
+        return new WeaponFacts(category,
+                properties.length == 0 ? Set.of() : EnumSet.copyOf(Arrays.asList(properties)));
+    }
+
+    @Test
+    void unconditionalRulesCoverTheWholeCategory() {
+        assertThat(isWeaponProficient(FIGHTER_RULES, weapon(WeaponCategory.SIMPLE))).isTrue();
+        assertThat(isWeaponProficient(FIGHTER_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.HEAVY))).isTrue();
+    }
+
+    @Test
+    void categoryWithoutARuleIsNotTrained() {
+        assertThat(isWeaponProficient(WIZARD_RULES, weapon(WeaponCategory.SIMPLE))).isTrue();
+        assertThat(isWeaponProficient(WIZARD_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.FINESSE))).isFalse();
+    }
+
+    @Test
+    void rogueIsTrainedInMartialWeaponsWithFinesse() {
+        assertThat(isWeaponProficient(ROGUE_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.FINESSE))).isTrue();
+    }
+
+    @Test
+    void rogueIsTrainedInMartialWeaponsWithLight() {
+        assertThat(isWeaponProficient(ROGUE_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.LIGHT))).isTrue();
+    }
+
+    @Test
+    void rogueIsNotTrainedInMartialWeaponsWithNeitherProperty() {
+        assertThat(isWeaponProficient(ROGUE_RULES,
+                weapon(WeaponCategory.MARTIAL, WeaponProperty.VERSATILE))).isFalse();
+    }
+
+    @Test
+    void propertyConditionDoesNotLeakIntoOtherCategories() {
+        // a simple weapon without Finesse or Light is still trained through the unconditional simple rule
+        assertThat(isWeaponProficient(ROGUE_RULES, weapon(WeaponCategory.SIMPLE, WeaponProperty.TWO_HANDED))).isTrue();
+    }
+
+    @Test
+    void noRulesMeansNoTraining() {
+        assertThat(isWeaponProficient(Set.of(), weapon(WeaponCategory.SIMPLE))).isFalse();
     }
 }

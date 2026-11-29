@@ -1,5 +1,8 @@
 package com.an.character_app.rules.repository;
 
+import com.an.character_app.calc.CharacterCalculator;
+import com.an.character_app.calc.WeaponFacts;
+import com.an.character_app.calc.WeaponTrainingRuleFacts;
 import com.an.character_app.rules.model.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceUnitUtil;
@@ -15,6 +18,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -266,5 +271,33 @@ class RulesSeedDataTest {
         for (WeaponMastery m : WeaponMastery.values()) {
             assertThat(m.getDescription()).as(m.name() + " description").isNotBlank();
         }
+    }
+
+    private boolean proficient(String classId, String weaponId) {
+        ClassDef c = classRepo.findById(classId).orElseThrow();
+        WeaponDef w = weaponDefRepository.findById(weaponId).orElseThrow();
+
+        Set<WeaponTrainingRuleFacts> rules = c.getWeaponTraining().stream()
+                .map(r -> new WeaponTrainingRuleFacts(r.getCategory(), r.getRequiredProperty()))
+                .collect(Collectors.toSet());
+        WeaponFacts facts = new WeaponFacts(w.getWeaponCategory(), w.getWeaponProperties());
+
+        return CharacterCalculator.isWeaponProficient(rules, facts);
+    }
+
+    @Test
+    void seededClassWeaponTrainingMatchesExpectedValues() {
+        assertThat(classRepo.findById("fighter").orElseThrow().getWeaponTraining()).hasSize(2);
+        assertThat(classRepo.findById("wizard").orElseThrow().getWeaponTraining()).hasSize(1);
+        assertThat(classRepo.findById("rogue").orElseThrow().getWeaponTraining()).hasSize(3);
+    }
+
+    @Test
+    void trainingAgainstTheRealCatalogBehavesAsExpected() {
+        assertThat(proficient("fighter", "longsword")).isTrue();
+        assertThat(proficient("wizard", "dagger")).isTrue();       // simple
+        assertThat(proficient("wizard", "longsword")).isFalse();   // martial
+        assertThat(proficient("rogue", "rapier")).isTrue();        // martial, Finesse
+        assertThat(proficient("rogue", "longsword")).isFalse();    // martial, neither property
     }
 }

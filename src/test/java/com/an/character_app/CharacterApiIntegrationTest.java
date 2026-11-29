@@ -218,6 +218,13 @@ public class CharacterApiIntegrationTest {
         Integer rows = jdbcTemplate.queryForObject(
                 "select count(*) from tool_proficiency_grant where tool = 'THIEVES_TOOLS'", Integer.class);
         assertThat(rows).isEqualTo(2);
+
+        mockMvc.perform(get(created.getResponse().getHeader("Location")))
+                .andExpect(jsonPath("$.weaponTraining.length()").value(3))
+                .andExpect(jsonPath("$.weaponTraining[0].category").value("SIMPLE"))
+                .andExpect(jsonPath("$.weaponTraining[1].category").value("MARTIAL"))
+                .andExpect(jsonPath("$.weaponTraining[1].requiredProperty").value("FINESSE"))
+                .andExpect(jsonPath("$.weaponTraining[2].requiredProperty").value("LIGHT"));
     }
 
     private static final String WIZARD_BODY = """
@@ -362,4 +369,5 @@ public class CharacterApiIntegrationTest {
                 .andExpect(jsonPath("$.calculatedStats.armorWarnings",
                         containsInAnyOrder("STEALTH_DISADVANTAGE")));
     }
+
 }

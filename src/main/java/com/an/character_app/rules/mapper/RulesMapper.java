@@ -15,4 +15,6 @@ public interface RulesMapper {
     SpeciesResponse toResponse(SpeciesDef speciesDef);
 
     WeaponResponse toResponse(WeaponDef weaponDef);
+
+    WeaponTrainingResponse toResponse(WeaponTrainingRule weaponTrainingRule);
 }

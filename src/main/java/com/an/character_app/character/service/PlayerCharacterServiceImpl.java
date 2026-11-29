@@ -1,10 +1,7 @@
 package com.an.character_app.character.service;
 
 
-import com.an.character_app.calc.CalculatedStats;
-import com.an.character_app.calc.CharacterCalculator;
-import com.an.character_app.calc.CharacterInput;
-import com.an.character_app.calc.CharacterInputMapper;
+import com.an.character_app.calc.*;
 import com.an.character_app.character.dto.CharacterSheetResponse;
 import com.an.character_app.character.dto.CharacterSummary;
 import com.an.character_app.character.dto.CreateCharacterRequest;
@@ -15,6 +12,8 @@ import com.an.character_app.character.model.ToolProficiencyGrant;
 import com.an.character_app.character.repository.PlayerCharacterRepository;
 import com.an.character_app.exception.InvalidCharacterException;
 import com.an.character_app.character.mapper.AbilityScoresMapper;
+import com.an.character_app.rules.dto.WeaponTrainingResponse;
+import com.an.character_app.rules.mapper.RulesMapper;
 import com.an.character_app.rules.model.*;
 import com.an.character_app.rules.repository.ArmorDefRepository;
 import com.an.character_app.rules.repository.BackgroundDefRepository;
@@ -27,9 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.EnumSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 
@@ -56,6 +53,7 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         Set<ArmorCategory> armorTraining = foundCharacter.getArmorTrainingGrants().stream()
                 .map(ArmorTrainingGrant::getArmorCategory)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(ArmorCategory.class)));
+        List<WeaponTrainingRuleFacts> weaponTraining = CharacterInputMapper.toWeaponTrainingFacts(foundCharacter.getCharacterClass().getWeaponTraining());
 
         return new CharacterSheetResponse(
                 foundCharacter.getId(),
@@ -66,8 +64,9 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                 foundCharacter.getBackground().getName(),
                 stats,
                 toolProficiencies,
-                armorTraining
-                );
+                armorTraining,
+                weaponTraining
+        );
     }
 
     @Override

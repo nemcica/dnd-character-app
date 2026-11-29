@@ -55,4 +55,8 @@ public class ClassDef {
     @Column(name = "armor_category")
     @Enumerated(EnumType.STRING)
     private Set<ArmorCategory> armorTraining;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "class_def_weapon_training", joinColumns = @JoinColumn(name = "class_def_id"))
+    private Set<WeaponTrainingRule> weaponTraining;
 }

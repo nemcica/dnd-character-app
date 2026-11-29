@@ -118,7 +118,9 @@ class PlayerCharacterControllerTest {
                 "Soldier",
                 calculatedStats,
                 Set.of(Tool.DICE),
-                Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD)
+                Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD),
+                List.of(new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+                        new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null))
         );
     }
 
@@ -146,7 +148,9 @@ class PlayerCharacterControllerTest {
                         "Fighter",
                         "Soldier",
                         stats, Set.of(Tool.DICE),
-                        Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD)));
+                        Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD),
+                        List.of(new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+                                new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null))));
 
         mockMvc.perform(get("/characters/1"))
                 .andExpect(status().isOk())
