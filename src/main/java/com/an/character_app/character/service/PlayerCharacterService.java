@@ -1,5 +1,6 @@
 package com.an.character_app.character.service;
 
+import com.an.character_app.character.dto.CarriedWeaponResponse;
 import com.an.character_app.character.dto.CharacterSheetResponse;
 import com.an.character_app.character.dto.CharacterSummary;
 import com.an.character_app.character.dto.CreateCharacterRequest;
@@ -14,4 +15,8 @@ public interface PlayerCharacterService {
     Page<CharacterSummary> getCharacters(Pageable pageable);
 
     void deleteCharacter(Long id);
+
+    void addCarriedWeapon(Long characterId, String weaponId);
+
+    void deleteCarriedWeapon(Long characterId, Long carriedWeaponId);
 }

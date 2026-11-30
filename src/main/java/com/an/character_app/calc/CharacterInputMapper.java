@@ -49,6 +49,27 @@ public class CharacterInputMapper {
                 .map(ArmorTrainingGrant::getArmorCategory)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(ArmorCategory.class)));
 
+        Set<WeaponTrainingRuleFacts> weaponTraining = playerCharacter.getCharacterClass().getWeaponTraining().stream()
+                .map(r -> new WeaponTrainingRuleFacts(r.getCategory(), r.getRequiredProperty())).collect(Collectors.toSet());
+
+        List<WeaponFacts> carriedWeapons = playerCharacter.getCarriedWeapons().stream()
+                .map(w -> {
+                    var weaponDef = w.getWeapon();
+
+                    EnumSet<WeaponProperty> properties = EnumSet.noneOf(WeaponProperty.class);
+                    if (weaponDef.getWeaponProperties() != null) {
+                        properties.addAll(weaponDef.getWeaponProperties());
+                    }
+
+                    return new WeaponFacts(
+                            w.getId(),
+                            weaponDef.getWeaponCategory(),
+                            weaponDef.getMeleeOrRanged(),
+                            properties
+                    );
+                })
+                .toList();
+
         return new CharacterInput(
                 playerCharacter.getLevel(),
                 playerCharacter.getCharacterClass().getHitDie(),
@@ -57,7 +78,9 @@ public class CharacterInputMapper {
                 skillProficiencies,
                 savingThrowProficiencies,
                 armorFacts,
-                armorTraining
+                armorTraining,
+                weaponTraining,
+                carriedWeapons
         );
     }
 

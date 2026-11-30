@@ -1,9 +1,6 @@
 package com.an.character_app.calc;
 
-import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.ArmorCategory;
-import com.an.character_app.rules.model.ProficiencyLevel;
-import com.an.character_app.rules.model.Skill;
+import com.an.character_app.rules.model.*;
 
 import java.util.*;
 
@@ -97,6 +94,28 @@ public final class CharacterCalculator {
                         || weapon.properties().contains(rule.requiredProperty())));
     }
 
+    public static int weaponHitModifier(WeaponFacts weapon, int strMod, int dexMod, int proficiencyBonus, Set<WeaponTrainingRuleFacts> trainingRules) {
+        int hitModifier = 0;
+        if (isWeaponProficient(trainingRules, weapon)) {
+            hitModifier += proficiencyBonus;
+        }
+        return hitModifier + abilityModifierForWeaponCalc(weapon, strMod, dexMod);
+    }
+
+    public static int weaponDamageModifier(WeaponFacts weapon, int strMod, int dexMod) {
+        return abilityModifierForWeaponCalc(weapon, strMod, dexMod);
+    }
+
+    public static int abilityModifierForWeaponCalc(WeaponFacts weapon, int strMod, int dexMod) {
+        if (weapon.properties().contains(WeaponProperty.FINESSE)) {
+            return Math.max(strMod, dexMod);
+        } else if (weapon.meleeOrRanged() == MeleeOrRanged.RANGED) {
+            return dexMod;
+        } else {
+            return strMod;
+        }
+    }
+
     public static CalculatedStats calculate(CharacterInput characterInput) {
         int proficiencyBonus = proficiencyBonus(characterInput.level());
 
@@ -134,6 +153,14 @@ public final class CharacterCalculator {
 
         Set<ArmorWarning> armorWarnings = armorWarnings(characterInput.armor(), characterInput.armorTraining(), abilities.get(Ability.STR).total());
 
+        Map<Long, WeaponModifiers> carriedWeaponModifiers = new HashMap<>();
+
+        for (WeaponFacts w : characterInput.carriedWeapons()) {
+            int hitModifier = weaponHitModifier(w, abilities.get(Ability.STR).modifier(), abilities.get(Ability.DEX).modifier(), proficiencyBonus, characterInput.weaponTraining());
+            int damageModifier = weaponDamageModifier(w, abilities.get(Ability.STR).modifier(), abilities.get(Ability.DEX).modifier());
+            carriedWeaponModifiers.put(w.carriedWeaponId(), new WeaponModifiers(hitModifier, damageModifier));
+        }
+
         return new CalculatedStats(
                 proficiencyBonus,
                 abilities,
@@ -145,7 +172,8 @@ public final class CharacterCalculator {
                 passivePerception,
                 passiveInsight,
                 passiveInvestigation,
-                armorWarnings
+                armorWarnings,
+                carriedWeaponModifiers
         );
     }
 }

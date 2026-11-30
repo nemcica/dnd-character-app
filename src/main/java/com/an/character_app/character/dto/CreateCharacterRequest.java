@@ -6,6 +6,7 @@ import com.an.character_app.rules.model.Tool;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,6 +44,9 @@ public record CreateCharacterRequest(
 
         Tool backgroundTool,
 
-        Set<@NotNull Tool> classTools
+        Set<@NotNull Tool> classTools,
+
+        @Size(max = 10)
+        List<@NotBlank String> carriedWeaponIds
 ) {
 }

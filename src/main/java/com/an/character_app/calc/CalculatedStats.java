@@ -17,6 +17,7 @@ public record CalculatedStats(
         int passivePerception,
         int passiveInsight,
         int passiveInvestigation,
-        Set<ArmorWarning> armorWarnings
+        Set<ArmorWarning> armorWarnings,
+        Map<Long, WeaponModifiers> carriedWeaponModifiers
 ) {
 }

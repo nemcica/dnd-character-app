@@ -370,4 +370,71 @@ public class CharacterApiIntegrationTest {
                         containsInAnyOrder("STEALTH_DISADVANTAGE")));
     }
 
+    private static String rogueBodyWithWeapons(String weaponIdsJson) {
+        return """
+            {
+              "name": "Sly",
+              "level": 3,
+              "baseAbilityScores": {
+                "strength": 10, "dexterity": 15, "constitution": 14,
+                "intelligence": 12, "wisdom": 10, "charisma": 8
+              },
+              "classId": "rogue",
+              "speciesId": "human",
+              "backgroundId": "criminal",
+              "backgroundAbilityBonuses": { "DEX": 2, "CON": 1 },
+              "classSkills": ["ACROBATICS", "ATHLETICS", "DECEPTION", "INSIGHT"],
+              "carriedWeaponIds": %s
+            }
+            """.formatted(weaponIdsJson);
+    }
+
+    @Test
+    void rogueSheetListsCarriedWeaponsWithCorrectModifiers() throws Exception {
+        MvcResult created = mockMvc.perform(post("/characters")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rogueBodyWithWeapons("[\"longsword\", \"dagger\", \"dagger\"]")))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        // level 3: proficiency +2. STR 10 (+0), DEX 15 + 2 = 17 (+3).
+        mockMvc.perform(get(created.getResponse().getHeader("Location")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.carriedWeapons.length()").value(3))
+                .andExpect(jsonPath("$.carriedWeapons[0].name").value("Dagger"))     // Finesse + Light: DEX, trained
+                .andExpect(jsonPath("$.carriedWeapons[0].hitModifier").value(5))
+                .andExpect(jsonPath("$.carriedWeapons[0].damageModifier").value(3))
+                .andExpect(jsonPath("$.carriedWeapons[1].name").value("Dagger"))
+                .andExpect(jsonPath("$.carriedWeapons[1].id").value(
+                        org.hamcrest.Matchers.greaterThan(
+                                // the two daggers are ordered by row id
+                                0)))
+                .andExpect(jsonPath("$.carriedWeapons[2].name").value("Longsword")) // martial, no Finesse or Light: STR, untrained
+                .andExpect(jsonPath("$.carriedWeapons[2].hitModifier").value(0))
+                .andExpect(jsonPath("$.carriedWeapons[2].damageModifier").value(0));
+    }
+
+    @Test
+    void unknownCarriedWeaponIdIsRejectedAndSavesNothing() throws Exception {
+        mockMvc.perform(post("/characters")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rogueBodyWithWeapons("[\"dagger\", \"banana\"]")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("banana")));
+
+        assertThat(playerCharacterRepository.count()).isZero();
+    }
+
+    @Test
+    void characterWithoutWeaponsHasAnEmptyWeaponList() throws Exception {
+        MvcResult created = mockMvc.perform(post("/characters")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rogueBodyWithWeapons("[]")))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        mockMvc.perform(get(created.getResponse().getHeader("Location")))
+                .andExpect(jsonPath("$.carriedWeapons").isEmpty());
+    }
+
 }

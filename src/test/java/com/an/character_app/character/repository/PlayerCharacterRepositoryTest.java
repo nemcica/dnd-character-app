@@ -2,10 +2,7 @@ package com.an.character_app.character.repository;
 
 import com.an.character_app.character.model.*;
 import com.an.character_app.rules.model.*;
-import com.an.character_app.rules.repository.ArmorDefRepository;
-import com.an.character_app.rules.repository.BackgroundDefRepository;
-import com.an.character_app.rules.repository.ClassDefRepository;
-import com.an.character_app.rules.repository.SpeciesDefRepository;
+import com.an.character_app.rules.repository.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +39,9 @@ class PlayerCharacterRepositoryTest {
 
     @Autowired
     ArmorDefRepository armorDefRepository;
+
+    @Autowired
+    WeaponDefRepository weaponDefRepository;
 
     @Autowired
     EntityManager entityManager;
@@ -174,5 +174,68 @@ class PlayerCharacterRepositoryTest {
                 .setParameter("id", id)
                 .getSingleResult();
         assertThat(remaining.longValue()).isZero();
+    }
+
+    @Test
+    void savesAndLoadsCarriedWeapons() {
+        PlayerCharacter c = newTestCharacter();
+        c.addCarriedWeapon(weaponDefRepository.findById("longsword").orElseThrow());
+        c.addCarriedWeapon(weaponDefRepository.findById("dagger").orElseThrow());
+
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        PlayerCharacter loaded = playerCharacterRepository.findById(id).orElseThrow();
+
+        assertThat(loaded.getCarriedWeapons())
+                .extracting(cw -> cw.getWeapon().getId())
+                .containsExactlyInAnyOrder("longsword", "dagger");
+    }
+
+    @Test
+    void sameWeaponCanBeCarriedTwice() {
+        PlayerCharacter c = newTestCharacter();
+        WeaponDef dagger = weaponDefRepository.findById("dagger").orElseThrow();
+        c.addCarriedWeapon(dagger);
+        c.addCarriedWeapon(dagger);
+
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        assertThat(playerCharacterRepository.findById(id).orElseThrow().getCarriedWeapons())
+                .extracting(cw -> cw.getWeapon().getId())
+                .containsExactly("dagger", "dagger");
+    }
+
+    @Test
+    void deletingCharacterDeletesItsCarriedWeapons() {
+        PlayerCharacter c = newTestCharacter();
+        c.addCarriedWeapon(weaponDefRepository.findById("longsword").orElseThrow());
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        playerCharacterRepository.deleteById(id);
+        playerCharacterRepository.flush();
+        entityManager.clear();
+
+        Number remaining = (Number) entityManager
+                .createNativeQuery("select count(*) from carried_weapon where player_character_id = :id")
+                .setParameter("id", id)
+                .getSingleResult();
+        assertThat(remaining.longValue()).isZero();
+    }
+
+    @Test
+    void deletingCharacterKeepsTheCatalogWeapon() {
+        PlayerCharacter c = newTestCharacter();
+        c.addCarriedWeapon(weaponDefRepository.findById("longsword").orElseThrow());
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        playerCharacterRepository.deleteById(id);
+        playerCharacterRepository.flush();
+        entityManager.clear();
+
+        assertThat(weaponDefRepository.findById("longsword")).isPresent();
     }
 }

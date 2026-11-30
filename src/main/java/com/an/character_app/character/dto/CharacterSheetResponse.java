@@ -18,6 +18,7 @@ public record CharacterSheetResponse(
         CalculatedStats calculatedStats,
         Set<Tool> toolProficiencies,
         Set<ArmorCategory> armorTraining,
-        List<WeaponTrainingRuleFacts> weaponTraining
+        List<WeaponTrainingRuleFacts> weaponTraining,
+        List<CarriedWeaponResponse> carriedWeapons
 ) {
 }

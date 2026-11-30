@@ -4,6 +4,7 @@ import com.an.character_app.character.TestCharacters;
 import com.an.character_app.character.model.PlayerCharacter;
 import com.an.character_app.rules.model.*;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -223,5 +224,49 @@ class CharacterInputMapperTest {
     @Test
     void noWeaponTrainingGivesAnEmptyList() {
         assertThat(CharacterInputMapper.toWeaponTrainingFacts(Set.of())).isEmpty();
+    }
+
+    private WeaponDef weaponDefWith(WeaponCategory category, MeleeOrRanged kind, Set<WeaponProperty> properties) {
+        WeaponDef w = mock(WeaponDef.class);
+        when(w.getWeaponCategory()).thenReturn(category);
+        when(w.getMeleeOrRanged()).thenReturn(kind);
+        when(w.getWeaponProperties()).thenReturn(properties);
+        return w;
+    }
+
+    @Test
+    void carriedWeaponsAreMappedWithTheirRowIds() {
+        PlayerCharacter pc = testCharacters.baseCharacter();
+        pc.addCarriedWeapon(weaponDefWith(WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, Set.of(WeaponProperty.FINESSE)));
+        pc.addCarriedWeapon(weaponDefWith(WeaponCategory.SIMPLE, MeleeOrRanged.RANGED, Set.of(WeaponProperty.AMMUNITION)));
+        ReflectionTestUtils.setField(pc.getCarriedWeapons().get(0), "id", 7L);
+        ReflectionTestUtils.setField(pc.getCarriedWeapons().get(1), "id", 8L);
+
+        List<WeaponFacts> facts = CharacterInputMapper.toInput(pc).carriedWeapons();
+
+        assertThat(facts).extracting(WeaponFacts::carriedWeaponId).containsExactly(7L, 8L);
+        assertThat(facts.get(0).category()).isEqualTo(WeaponCategory.MARTIAL);
+        assertThat(facts.get(0).meleeOrRanged()).isEqualTo(MeleeOrRanged.MELEE);
+        assertThat(facts.get(0).properties()).containsExactly(WeaponProperty.FINESSE);
+        assertThat(facts.get(1).meleeOrRanged()).isEqualTo(MeleeOrRanged.RANGED);
+    }
+
+    @Test
+    void noCarriedWeaponsMapsToAnEmptyList() {
+        assertThat(CharacterInputMapper.toInput(testCharacters.baseCharacter()).carriedWeapons()).isEmpty();
+    }
+
+    @Test
+    void classWeaponTrainingIsMappedIntoTheInput() {
+        PlayerCharacter pc = testCharacters.baseCharacter();
+        WeaponTrainingRule simple = rule(WeaponCategory.SIMPLE, null);
+        WeaponTrainingRule finesse = rule(WeaponCategory.MARTIAL, WeaponProperty.FINESSE);
+        ClassDef cls = pc.getCharacterClass();
+        when(cls.getWeaponTraining()).thenReturn(Set.of(simple, finesse));
+
+        assertThat(CharacterInputMapper.toInput(pc).weaponTraining())
+                .containsExactlyInAnyOrder(
+                        new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+                        new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE));
     }
 }

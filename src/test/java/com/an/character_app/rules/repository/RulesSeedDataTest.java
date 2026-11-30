@@ -280,7 +280,7 @@ class RulesSeedDataTest {
         Set<WeaponTrainingRuleFacts> rules = c.getWeaponTraining().stream()
                 .map(r -> new WeaponTrainingRuleFacts(r.getCategory(), r.getRequiredProperty()))
                 .collect(Collectors.toSet());
-        WeaponFacts facts = new WeaponFacts(w.getWeaponCategory(), w.getWeaponProperties());
+        WeaponFacts facts = new WeaponFacts(1L, w.getWeaponCategory(), MeleeOrRanged.MELEE,w.getWeaponProperties());
 
         return CharacterCalculator.isWeaponProficient(rules, facts);
     }
@@ -299,5 +299,26 @@ class RulesSeedDataTest {
         assertThat(proficient("wizard", "longsword")).isFalse();   // martial
         assertThat(proficient("rogue", "rapier")).isTrue();        // martial, Finesse
         assertThat(proficient("rogue", "longsword")).isFalse();    // martial, neither property
+    }
+
+    @Test
+    void rogueWeaponModifiersAgainstTheRealCatalog() {
+        ClassDef rogue = classRepo.findById("rogue").orElseThrow();
+        Set<WeaponTrainingRuleFacts> rules = rogue.getWeaponTraining().stream()
+                .map(r -> new WeaponTrainingRuleFacts(r.getCategory(), r.getRequiredProperty()))
+                .collect(Collectors.toSet());
+
+        WeaponDef rapierDef = weaponDefRepository.findById("rapier").orElseThrow();
+        WeaponFacts rapier = new WeaponFacts(1L, rapierDef.getWeaponCategory(), rapierDef.getMeleeOrRanged(),
+                rapierDef.getWeaponProperties());
+        WeaponDef longswordDef = weaponDefRepository.findById("longsword").orElseThrow();
+        WeaponFacts longsword = new WeaponFacts(2L, longswordDef.getWeaponCategory(), longswordDef.getMeleeOrRanged(),
+                longswordDef.getWeaponProperties());
+
+        // STR 0, DEX +3, proficiency +2
+        assertThat(CharacterCalculator.weaponHitModifier(rapier, 0, 3, 2, rules)).isEqualTo(5);
+        assertThat(CharacterCalculator.weaponDamageModifier(rapier, 0, 3)).isEqualTo(3);
+        assertThat(CharacterCalculator.weaponHitModifier(longsword, 0, 3, 2, rules)).isEqualTo(0);
+        assertThat(CharacterCalculator.weaponDamageModifier(longsword, 0, 3)).isEqualTo(0);
     }
 }

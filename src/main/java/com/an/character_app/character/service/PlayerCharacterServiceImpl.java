@@ -2,23 +2,16 @@ package com.an.character_app.character.service;
 
 
 import com.an.character_app.calc.*;
+import com.an.character_app.character.dto.CarriedWeaponResponse;
 import com.an.character_app.character.dto.CharacterSheetResponse;
 import com.an.character_app.character.dto.CharacterSummary;
 import com.an.character_app.character.dto.CreateCharacterRequest;
-import com.an.character_app.character.model.AbilityScores;
-import com.an.character_app.character.model.ArmorTrainingGrant;
-import com.an.character_app.character.model.PlayerCharacter;
-import com.an.character_app.character.model.ToolProficiencyGrant;
+import com.an.character_app.character.model.*;
 import com.an.character_app.character.repository.PlayerCharacterRepository;
 import com.an.character_app.exception.InvalidCharacterException;
 import com.an.character_app.character.mapper.AbilityScoresMapper;
-import com.an.character_app.rules.dto.WeaponTrainingResponse;
-import com.an.character_app.rules.mapper.RulesMapper;
 import com.an.character_app.rules.model.*;
-import com.an.character_app.rules.repository.ArmorDefRepository;
-import com.an.character_app.rules.repository.BackgroundDefRepository;
-import com.an.character_app.rules.repository.ClassDefRepository;
-import com.an.character_app.rules.repository.SpeciesDefRepository;
+import com.an.character_app.rules.repository.*;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 
@@ -40,6 +34,7 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
     private final SpeciesDefRepository speciesDefRepository;
     private final BackgroundDefRepository backgroundDefRepository;
     private final ArmorDefRepository armorDefRepository;
+    private final WeaponDefRepository weaponDefRepository;
     private final AbilityScoresMapper abilityScoresMapper;
 
     @Override
@@ -55,6 +50,29 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(ArmorCategory.class)));
         List<WeaponTrainingRuleFacts> weaponTraining = CharacterInputMapper.toWeaponTrainingFacts(foundCharacter.getCharacterClass().getWeaponTraining());
 
+        List<CarriedWeapon> sortedWeapons = foundCharacter.getCarriedWeapons().stream()
+                .sorted(Comparator.comparing((CarriedWeapon cw) -> cw.getWeapon().getName())
+                        .thenComparing(CarriedWeapon::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+
+        List<CarriedWeaponResponse> carriedWeapons = new ArrayList<>();
+        for (CarriedWeapon cw : sortedWeapons) {
+            WeaponModifiers weaponModifiers = stats.carriedWeaponModifiers().get(cw.getId());
+
+            Set<WeaponProperty> properties = EnumSet.noneOf(WeaponProperty.class);
+            properties.addAll(cw.getWeapon().getWeaponProperties());
+
+            carriedWeapons.add(new CarriedWeaponResponse(
+                    cw.getId(), cw.getWeapon().getName(),
+                    weaponModifiers.hitModifier(),
+                    cw.getWeapon().getDamageDice(),
+                    weaponModifiers.damageModifier(),
+                    cw.getWeapon().getDamageType(), cw.getWeapon().getWeaponRange(),
+                    cw.getWeapon().getVersatileDamageDice(), properties,
+                    cw.getWeapon().getWeaponMastery()
+            ));
+        }
+
         return new CharacterSheetResponse(
                 foundCharacter.getId(),
                 foundCharacter.getName(),
@@ -65,7 +83,8 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                 stats,
                 toolProficiencies,
                 armorTraining,
-                weaponTraining
+                weaponTraining,
+                carriedWeapons
         );
     }
 
@@ -145,6 +164,15 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
             }
         }
 
+        List<String> carriedWeaponIds = request.carriedWeaponIds() == null ? List.of() : request.carriedWeaponIds();
+        Map<String, WeaponDef> weaponMap = weaponDefRepository.findAllById(carriedWeaponIds).stream()
+                .collect(Collectors.toMap(WeaponDef::getId, Function.identity()));
+        for (String id : carriedWeaponIds) {
+            if (!weaponMap.containsKey(id)) {
+                throw new InvalidCharacterException("Weapon with id: " + id + " does not exist.");
+            }
+        }
+
         createdCharacter.setName(request.name());
         createdCharacter.setLevel(request.level());
         createdCharacter.setCharacterClass(playerClass);
@@ -182,6 +210,10 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
             createdCharacter.addArmorTrainingGrant(ac, "CLASS:" + playerClass.getId());
         }
 
+        for (String id : carriedWeaponIds) {
+            createdCharacter.addCarriedWeapon(weaponMap.get(id));
+        }
+
         Long savedCharacterId = playerCharacterRepository.save(createdCharacter).getId();
 
         return getCharacterSheet(savedCharacterId);
@@ -204,6 +236,25 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
             throw new EntityNotFoundException("Character with id: " + id + " does not exist.");
         }
         playerCharacterRepository.deleteById(id);
+    }
+
+    @Override
+    @Transactional
+    public void addCarriedWeapon(Long characterId, String weaponId) {
+        PlayerCharacter foundCharacter = playerCharacterRepository.findById(characterId).orElseThrow(() -> new InvalidCharacterException("The character with id: " + characterId + " does not exist."));
+        WeaponDef foundWeapon = weaponDefRepository.findById(weaponId).orElseThrow(() -> new InvalidCharacterException("The weapon you want to add: " + weaponId + " does not exist."));
+        foundCharacter.addCarriedWeapon(foundWeapon);
+    }
+
+    @Override
+    @Transactional
+    public void deleteCarriedWeapon(Long characterId, Long carriedWeaponId) {
+        PlayerCharacter foundCharacter = playerCharacterRepository.findById(characterId).orElseThrow(() -> new InvalidCharacterException("The character with id: " + characterId + " does not exist."));
+        boolean removed = foundCharacter.getCarriedWeapons().removeIf(w -> w.getId().equals(carriedWeaponId));
+
+        if (!removed) {
+            throw new InvalidCharacterException("The weapon with id: " + carriedWeaponId + " does not exist.");
+        }
     }
 
     private ArmorDef findArmor(String id, String label) {

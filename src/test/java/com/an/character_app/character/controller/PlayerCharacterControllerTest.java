@@ -52,7 +52,7 @@ class PlayerCharacterControllerTest {
                 "plate",
                 "shield",
                 Set.of(Skill.ATHLETICS, Skill.INTIMIDATION),
-                Tool.DICE, null);
+                Tool.DICE, null, null);
     }
 
     private CharacterSheetResponse validResponse() {
@@ -106,9 +106,9 @@ class PlayerCharacterControllerTest {
                 10,
                 10,
                 9,
-                null
+                null,
+                Map.of()
         );
-
         return new CharacterSheetResponse(
                 1L,
                 "Tom",
@@ -120,7 +120,8 @@ class PlayerCharacterControllerTest {
                 Set.of(Tool.DICE),
                 Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD),
                 List.of(new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
-                        new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null))
+                        new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null)),
+                List.of()
         );
     }
 
@@ -136,7 +137,7 @@ class PlayerCharacterControllerTest {
                         Skill.PERCEPTION, ProficiencyLevel.EXPERTISE),
                 Set.of(Ability.STR, Ability.CON),
                 new ArmorFacts(ArmorCategory.HEAVY, 16, 0, 13, true, false, 0),
-                Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD));
+                Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD), Set.of(), List.of());
 
         CalculatedStats stats = CharacterCalculator.calculate(characterInput);
         when(playerCharacterService.getCharacterSheet(1L)).thenReturn(
@@ -150,7 +151,7 @@ class PlayerCharacterControllerTest {
                         stats, Set.of(Tool.DICE),
                         Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD),
                         List.of(new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
-                                new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null))));
+                                new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null)), List.of()));
 
         mockMvc.perform(get("/characters/1"))
                 .andExpect(status().isOk())
@@ -198,7 +199,7 @@ class PlayerCharacterControllerTest {
                 null,
                 null,
                 null,
-                null);
+                null, null);
 
         mockMvc.perform(post("/characters")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -215,7 +216,7 @@ class PlayerCharacterControllerTest {
                 "Tom", 21, validRequest().baseAbilityScores(),
                 "fighter", "human", "soldier",
                 validRequest().backgroundAbilityBonuses(),
-                null, null, null, null, null);
+                null, null, null, null, null, null);
 
         mockMvc.perform(post("/characters")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -230,7 +231,7 @@ class PlayerCharacterControllerTest {
                 "Tom", 1, new AbilityScoresRequest(19, 12, 14, 8, 10, 10),
                 "fighter", "human", "soldier",
                 validRequest().backgroundAbilityBonuses(),
-                null, null, null, null, null);
+                null, null, null, null, null, null);
 
         mockMvc.perform(post("/characters")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -244,7 +245,7 @@ class PlayerCharacterControllerTest {
         CreateCharacterRequest bad = new CreateCharacterRequest(
                 "Tom", 1, validRequest().baseAbilityScores(),
                 "fighter", "human", "soldier",
-                Map.of(Ability.STR, 3), null, null, null, null, null);
+                Map.of(Ability.STR, 3), null, null, null, null, null, null);
 
         mockMvc.perform(post("/characters")
                         .contentType(MediaType.APPLICATION_JSON)

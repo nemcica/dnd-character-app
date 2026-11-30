@@ -58,6 +58,9 @@ public class PlayerCharacter {
     @OneToMany(mappedBy = "playerCharacter", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ArmorTrainingGrant> armorTrainingGrants = new ArrayList<>();
 
+    @OneToMany(mappedBy = "playerCharacter", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CarriedWeapon> carriedWeapons = new ArrayList<>();
+
     public void addAbilityScoreModifier(Ability ability, int amount, String source) {
         abilityScoreModifiers.add(new AbilityScoreModifier(this, ability, amount, source));
     }
@@ -72,5 +75,9 @@ public class PlayerCharacter {
 
     public void addArmorTrainingGrant(ArmorCategory armorCategory, String source) {
         armorTrainingGrants.add(new ArmorTrainingGrant(this, armorCategory, source));
+    }
+
+    public void addCarriedWeapon(WeaponDef weapon) {
+        carriedWeapons.add(new CarriedWeapon(this, weapon));
     }
 }
