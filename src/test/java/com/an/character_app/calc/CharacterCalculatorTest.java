@@ -1,16 +1,12 @@
 package com.an.character_app.calc;
 
-import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.ArmorCategory;
-import com.an.character_app.rules.model.ProficiencyLevel;
-import com.an.character_app.rules.model.Skill;
+import com.an.character_app.rules.model.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import static com.an.character_app.calc.CharacterCalculator.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -100,7 +96,9 @@ class CharacterCalculatorTest {
                 Map.of(Skill.ATHLETICS, ProficiencyLevel.PROFICIENT,
                         Skill.PERCEPTION, ProficiencyLevel.EXPERTISE),
                 Set.of(Ability.STR, Ability.CON),
-                ArmorCategory.HEAVY, 16, 0, 2);
+                new ArmorFacts(ArmorCategory.HEAVY, 16, 0, 13, true, true, 2),
+                Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD),
+                Set.of(), List.of());
 
         CalculatedStats stats = calculate(characterInput);
 
@@ -130,7 +128,8 @@ class CharacterCalculatorTest {
                 Map.of(),
                 Map.of(),
                 Set.of(),
-                null, null, null, 0);
+                ArmorFacts.none(),
+                Set.of(),Set.of(), List.of());
 
         CalculatedStats stats = CharacterCalculator.calculate(input);
 
@@ -142,4 +141,370 @@ class CharacterCalculatorTest {
         assertThat(stats.passivePerception()).isEqualTo(10);
     }
 
+    private static CharacterInput input(ArmorFacts armor, Set<ArmorCategory> training, int str, int dex) {
+        return input(armor, training, str, dex, Map.of());
+    }
+
+    private static CharacterInput input(ArmorFacts armor, Set<ArmorCategory> training, int str, int dex,
+                                        Map<Ability, Integer> bonuses) {
+        Map<Ability, Integer> base = new EnumMap<>(Ability.class);
+        for (Ability a : Ability.values()) {
+            base.put(a, 10);
+        }
+        base.put(Ability.STR, str);
+        base.put(Ability.DEX, dex);
+        return new CharacterInput(1, 8, base, bonuses, Map.of(), Set.of(), armor, training, Set.of(), List.of());
+    }
+
+    private static final ArmorFacts SHIELD_ONLY = new ArmorFacts(null, null, null, null, false, true, 2);
+    private static final ArmorFacts LEATHER = new ArmorFacts(ArmorCategory.LIGHT, 11, null, null, false, false, 0);
+    private static final ArmorFacts CHAIN_MAIL = new ArmorFacts(ArmorCategory.HEAVY, 16, 0, 13, true, false, 0);
+
+    @Test
+    void shieldCountsWhenTrained() {
+        assertThat(effectiveShieldBonus(Set.of(ArmorCategory.SHIELD), 2)).isEqualTo(2);
+    }
+
+    @Test
+    void shieldDoesNotCountWhenUntrained() {
+        assertThat(effectiveShieldBonus(Set.of(ArmorCategory.LIGHT, ArmorCategory.HEAVY), 2)).isZero();
+        assertThat(effectiveShieldBonus(Set.of(), 2)).isZero();
+    }
+
+    @Test
+    void noShieldGivesNoBonusEvenWhenTrained() {
+        assertThat(effectiveShieldBonus(Set.of(ArmorCategory.SHIELD), 0)).isZero();
+    }
+
+    @Test
+    void unarmoredCharacterWithNoShieldHasNoWarnings() {
+        assertThat(armorWarnings(ArmorFacts.none(), Set.of(), 8)).isEmpty();
+    }
+
+    @Test
+    void trainedArmorWithNoIssuesHasNoWarnings() {
+        assertThat(armorWarnings(LEATHER, Set.of(ArmorCategory.LIGHT), 10)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ArmorCategory.class, names = {"LIGHT", "MEDIUM", "HEAVY"})
+    void untrainedArmorCategoryIsFlagged(ArmorCategory category) {
+        ArmorFacts armor = new ArmorFacts(category, 12, null, null, false, false, 0);
+
+        assertThat(armorWarnings(armor, Set.of(), 10)).containsExactly(ArmorWarning.UNTRAINED_ARMOR);
+    }
+
+    @Test
+    void trainingInAnotherCategoryDoesNotCount() {
+        ArmorFacts heavy = new ArmorFacts(ArmorCategory.HEAVY, 18, 0, null, false, false, 0);
+
+        assertThat(armorWarnings(heavy, Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM), 10))
+                .containsExactly(ArmorWarning.UNTRAINED_ARMOR);
+    }
+
+    @Test
+    void strengthExactlyAtRequirementIsNotFlagged() {
+        assertThat(armorWarnings(CHAIN_MAIL, Set.of(ArmorCategory.HEAVY), 13))
+                .doesNotContain(ArmorWarning.STR_REQUIREMENT);
+    }
+
+    @Test
+    void strengthOneBelowRequirementIsFlagged() {
+        assertThat(armorWarnings(CHAIN_MAIL, Set.of(ArmorCategory.HEAVY), 12))
+                .contains(ArmorWarning.STR_REQUIREMENT);
+    }
+
+    @Test
+    void noStrengthRequirementIsNeverFlagged() {
+        assertThat(armorWarnings(LEATHER, Set.of(ArmorCategory.LIGHT), 3)).isEmpty();
+    }
+
+    @Test
+    void stealthDisadvantageIsIndependentOfTrainingAndStrength() {
+        ArmorFacts stealthy = new ArmorFacts(ArmorCategory.MEDIUM, 14, 2, null, true, false, 0);
+
+        assertThat(armorWarnings(stealthy, Set.of(ArmorCategory.MEDIUM), 10))
+                .containsExactly(ArmorWarning.STEALTH_DISADVANTAGE);
+    }
+
+    @Test
+    void untrainedShieldWithoutArmorIsFlagged() {
+        assertThat(armorWarnings(SHIELD_ONLY, Set.of(), 10))
+                .containsExactly(ArmorWarning.UNTRAINED_SHIELD);
+    }
+
+    @Test
+    void trainedShieldIsNotFlagged() {
+        assertThat(armorWarnings(SHIELD_ONLY, Set.of(ArmorCategory.SHIELD), 10)).isEmpty();
+    }
+
+    @Test
+    void trainedArmorWithUntrainedShieldFlagsOnlyTheShield() {
+        ArmorFacts both = new ArmorFacts(ArmorCategory.LIGHT, 11, null, null, false, true, 2);
+
+        assertThat(armorWarnings(both, Set.of(ArmorCategory.LIGHT), 10))
+                .containsExactly(ArmorWarning.UNTRAINED_SHIELD);
+    }
+
+    @Test
+    void everythingWrongGivesAllFourWarnings() {
+        ArmorFacts plateAndShield = new ArmorFacts(ArmorCategory.HEAVY, 18, 0, 15, true, true, 2);
+
+        assertThat(armorWarnings(plateAndShield, Set.of(), 8))
+                .containsExactlyInAnyOrder(ArmorWarning.UNTRAINED_ARMOR, ArmorWarning.UNTRAINED_SHIELD,
+                        ArmorWarning.STR_REQUIREMENT, ArmorWarning.STEALTH_DISADVANTAGE);
+    }
+
+    @Test
+    void untrainedShieldGivesNoAcBonusAndAWarning() {
+        CalculatedStats stats = CharacterCalculator.calculate(input(SHIELD_ONLY, Set.of(), 10, 14));
+
+        assertThat(stats.armorClass()).isEqualTo(12);
+        assertThat(stats.armorWarnings()).containsExactly(ArmorWarning.UNTRAINED_SHIELD);
+    }
+
+    @Test
+    void trainedFighterInChainMailWithShieldGetsFullAc() {
+        ArmorFacts chainAndShield = new ArmorFacts(ArmorCategory.HEAVY, 16, 0, 13, true, true, 2);
+        Set<ArmorCategory> training = Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM,
+                ArmorCategory.HEAVY, ArmorCategory.SHIELD);
+
+        CalculatedStats stats = CharacterCalculator.calculate(input(chainAndShield, training, 15, 14));
+
+        assertThat(stats.armorClass()).isEqualTo(18);
+        assertThat(stats.armorWarnings()).containsExactly(ArmorWarning.STEALTH_DISADVANTAGE);
+    }
+
+    @Test
+    void untrainedArmorButTrainedShieldStillCountsTheShield() {
+        ArmorFacts leatherAndShield = new ArmorFacts(ArmorCategory.LIGHT, 11, null, null, false, true, 2);
+
+        CalculatedStats stats = CharacterCalculator.calculate(
+                input(leatherAndShield, Set.of(ArmorCategory.SHIELD), 10, 14));
+
+        assertThat(stats.armorClass()).isEqualTo(15);
+        assertThat(stats.armorWarnings()).containsExactly(ArmorWarning.UNTRAINED_ARMOR);
+    }
+
+    @Test
+    void strengthWarningUsesTheTotalScoreIncludingBonuses() {
+        Set<ArmorCategory> heavy = Set.of(ArmorCategory.HEAVY);
+
+        assertThat(CharacterCalculator.calculate(input(CHAIN_MAIL, heavy, 12, 10)).armorWarnings())
+                .contains(ArmorWarning.STR_REQUIREMENT);
+        assertThat(CharacterCalculator.calculate(input(CHAIN_MAIL, heavy, 12, 10, Map.of(Ability.STR, 1))).armorWarnings())
+                .doesNotContain(ArmorWarning.STR_REQUIREMENT);
+    }
+
+    private static final Set<WeaponTrainingRuleFacts> FIGHTER_RULES = Set.of(
+            new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+            new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, null));
+
+    private static final Set<WeaponTrainingRuleFacts> WIZARD_RULES = Set.of(
+            new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null));
+
+    private static final Set<WeaponTrainingRuleFacts> ROGUE_RULES = Set.of(
+            new WeaponTrainingRuleFacts(WeaponCategory.SIMPLE, null),
+            new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE),
+            new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.LIGHT));
+
+    private static WeaponFacts weapon(WeaponCategory category, WeaponProperty... properties) {
+        return new WeaponFacts(1L,category, MeleeOrRanged.MELEE,
+                properties.length == 0 ? Set.of() : EnumSet.copyOf(Arrays.asList(properties)));
+    }
+
+    @Test
+    void unconditionalRulesCoverTheWholeCategory() {
+        assertThat(isWeaponProficient(FIGHTER_RULES, weapon(WeaponCategory.SIMPLE))).isTrue();
+        assertThat(isWeaponProficient(FIGHTER_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.HEAVY))).isTrue();
+    }
+
+    @Test
+    void categoryWithoutARuleIsNotTrained() {
+        assertThat(isWeaponProficient(WIZARD_RULES, weapon(WeaponCategory.SIMPLE))).isTrue();
+        assertThat(isWeaponProficient(WIZARD_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.FINESSE))).isFalse();
+    }
+
+    @Test
+    void rogueIsTrainedInMartialWeaponsWithFinesse() {
+        assertThat(isWeaponProficient(ROGUE_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.FINESSE))).isTrue();
+    }
+
+    @Test
+    void rogueIsTrainedInMartialWeaponsWithLight() {
+        assertThat(isWeaponProficient(ROGUE_RULES, weapon(WeaponCategory.MARTIAL, WeaponProperty.LIGHT))).isTrue();
+    }
+
+    @Test
+    void rogueIsNotTrainedInMartialWeaponsWithNeitherProperty() {
+        assertThat(isWeaponProficient(ROGUE_RULES,
+                weapon(WeaponCategory.MARTIAL, WeaponProperty.VERSATILE))).isFalse();
+    }
+
+    @Test
+    void propertyConditionDoesNotLeakIntoOtherCategories() {
+        // a simple weapon without Finesse or Light is still trained through the unconditional simple rule
+        assertThat(isWeaponProficient(ROGUE_RULES, weapon(WeaponCategory.SIMPLE, WeaponProperty.TWO_HANDED))).isTrue();
+    }
+
+    @Test
+    void noRulesMeansNoTraining() {
+        assertThat(isWeaponProficient(Set.of(), weapon(WeaponCategory.SIMPLE))).isFalse();
+    }
+
+    private static WeaponFacts weapon(WeaponCategory category, MeleeOrRanged kind, WeaponProperty... properties) {
+        Set<WeaponProperty> props = properties.length == 0
+                ? Set.of()
+                : EnumSet.copyOf(Arrays.asList(properties));
+        return new WeaponFacts(1L, category, kind, props);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 4, 4", "4, 1, 4", "2, 2, 2", "-1, -2, -1"})
+    void finesseWeaponUsesTheBetterOfStrengthAndDexterity(int str, int dex, int expected) {
+        WeaponFacts rapier = weapon(WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.FINESSE);
+
+        assertThat(abilityModifierForWeaponCalc(rapier, str, dex)).isEqualTo(expected);
+    }
+
+    @Test
+    void meleeWeaponWithoutFinesseUsesStrengthEvenWhenDexterityIsHigher() {
+        WeaponFacts longsword = weapon(WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.VERSATILE);
+
+        assertThat(abilityModifierForWeaponCalc(longsword, 1, 4)).isEqualTo(1);
+        assertThat(abilityModifierForWeaponCalc(longsword, -1, 3)).isEqualTo(-1);
+    }
+
+    @Test
+    void rangedWeaponWithoutFinesseUsesDexterityEvenWhenStrengthIsHigher() {
+        WeaponFacts shortbow = weapon(WeaponCategory.SIMPLE, MeleeOrRanged.RANGED, WeaponProperty.AMMUNITION);
+
+        assertThat(abilityModifierForWeaponCalc(shortbow, 4, 1)).isEqualTo(1);
+    }
+
+    @Test
+    void rangedWeaponWithFinesseCanUseStrength() {
+        // the Dart case: ranged, Finesse and Thrown
+        WeaponFacts dart = weapon(WeaponCategory.SIMPLE, MeleeOrRanged.RANGED,
+                WeaponProperty.FINESSE, WeaponProperty.THROWN);
+
+        assertThat(abilityModifierForWeaponCalc(dart, 4, 1)).isEqualTo(4);
+    }
+
+    @Test
+    void thrownMeleeWeaponUsesTheMeleeAbility() {
+        WeaponFacts handaxe = weapon(WeaponCategory.SIMPLE, MeleeOrRanged.MELEE,
+                WeaponProperty.LIGHT, WeaponProperty.THROWN);
+
+        assertThat(abilityModifierForWeaponCalc(handaxe, 3, 1)).isEqualTo(3);
+    }
+
+    @Test
+    void proficientWeaponAddsTheProficiencyBonusToTheHit() {
+        WeaponFacts rapier = weapon(WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.FINESSE);
+
+        // Rogue is trained in martial finesse weapons: DEX +3, proficiency +2
+        assertThat(weaponHitModifier(rapier, 0, 3, 2, ROGUE_RULES)).isEqualTo(5);
+    }
+
+    @Test
+    void unproficientWeaponGetsNoProficiencyBonus() {
+        WeaponFacts longsword = weapon(WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.VERSATILE);
+
+        // Wizard has no martial training: STR +2 only
+        assertThat(weaponHitModifier(longsword, 2, 0, 3, WIZARD_RULES)).isEqualTo(2);
+    }
+
+    @Test
+    void damageModifierNeverIncludesTheProficiencyBonus() {
+        WeaponFacts rapier = weapon(WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.FINESSE);
+
+        assertThat(weaponDamageModifier(rapier, 0, 3)).isEqualTo(3);
+    }
+
+    @Test
+    void thrownMeleeWeaponHitAndDamageForAFighter() {
+        WeaponFacts handaxe = weapon(WeaponCategory.SIMPLE, MeleeOrRanged.MELEE,
+                WeaponProperty.LIGHT, WeaponProperty.THROWN);
+
+        assertThat(weaponHitModifier(handaxe, 3, 1, 2, FIGHTER_RULES)).isEqualTo(5);   // STR 3 + 2
+        assertThat(weaponDamageModifier(handaxe, 3, 1)).isEqualTo(3);
+    }
+
+    @Test
+    void hitMinusDamageIsTheProficiencyBonusOnlyWhenProficient() {
+        for (MeleeOrRanged kind : MeleeOrRanged.values()) {
+            WeaponFacts martial = weapon(WeaponCategory.MARTIAL, kind);
+            WeaponFacts simple = weapon(WeaponCategory.SIMPLE, kind);
+
+            assertThat(weaponHitModifier(simple, 2, 3, 4, WIZARD_RULES) - weaponDamageModifier(simple, 2, 3))
+                    .isEqualTo(4);
+            assertThat(weaponHitModifier(martial, 2, 3, 4, WIZARD_RULES) - weaponDamageModifier(martial, 2, 3))
+                    .isZero();
+        }
+    }
+
+    private static WeaponFacts weaponFacts(Long rowId, WeaponCategory category, MeleeOrRanged kind,
+                                           WeaponProperty... properties) {
+        Set<WeaponProperty> props = EnumSet.noneOf(WeaponProperty.class);
+        props.addAll(Arrays.asList(properties));
+        return new WeaponFacts(rowId, category, kind, props);
+    }
+
+    private static CharacterInput inputWithWeapons(int str, int dex,
+                                                   Set<WeaponTrainingRuleFacts> rules,
+                                                   List<WeaponFacts> weapons) {
+        Map<Ability, Integer> base = new EnumMap<>(Ability.class);
+        for (Ability a : Ability.values()) {
+            base.put(a, 10);
+        }
+        base.put(Ability.STR, str);
+        base.put(Ability.DEX, dex);
+        return new CharacterInput(5, 10, base, Map.of(), Map.of(), Set.of(),
+                ArmorFacts.none(), Set.of(), rules, weapons);
+    }
+
+    @Test
+    void calculatesHitAndDamageModifiersForEachCarriedWeapon() {
+        List<WeaponFacts> weapons = List.of(
+                weaponFacts(10L, WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.VERSATILE),   // longsword
+                weaponFacts(11L, WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.FINESSE),     // rapier
+                weaponFacts(12L, WeaponCategory.SIMPLE, MeleeOrRanged.RANGED, WeaponProperty.AMMUNITION)); // shortbow
+
+        CalculatedStats stats = CharacterCalculator.calculate(inputWithWeapons(10, 16, FIGHTER_RULES, weapons));
+
+        // STR +0, DEX +3, proficiency +3, the Fighter is trained in everything
+        assertThat(stats.carriedWeaponModifiers().get(10L)).isEqualTo(new WeaponModifiers(3, 0));   // STR
+        assertThat(stats.carriedWeaponModifiers().get(11L)).isEqualTo(new WeaponModifiers(6, 3));   // Finesse picks DEX
+        assertThat(stats.carriedWeaponModifiers().get(12L)).isEqualTo(new WeaponModifiers(6, 3));   // ranged uses DEX
+    }
+
+    @Test
+    void unproficientWeaponGetsNoProficiencyBonusInTheFacade() {
+        List<WeaponFacts> weapons = List.of(
+                weaponFacts(20L, WeaponCategory.MARTIAL, MeleeOrRanged.MELEE, WeaponProperty.VERSATILE));
+
+        // Wizard, STR 14 (+2): not trained in martial weapons
+        CalculatedStats stats = CharacterCalculator.calculate(inputWithWeapons(14, 10, WIZARD_RULES, weapons));
+
+        assertThat(stats.carriedWeaponModifiers().get(20L)).isEqualTo(new WeaponModifiers(2, 2));
+    }
+
+    @Test
+    void twoCopiesOfTheSameWeaponAreCalculatedSeparately() {
+        List<WeaponFacts> weapons = List.of(
+                weaponFacts(30L, WeaponCategory.SIMPLE, MeleeOrRanged.MELEE, WeaponProperty.FINESSE, WeaponProperty.LIGHT),
+                weaponFacts(31L, WeaponCategory.SIMPLE, MeleeOrRanged.MELEE, WeaponProperty.FINESSE, WeaponProperty.LIGHT));
+
+        CalculatedStats stats = CharacterCalculator.calculate(inputWithWeapons(10, 16, FIGHTER_RULES, weapons));
+
+        assertThat(stats.carriedWeaponModifiers()).containsOnlyKeys(30L, 31L);
+    }
+
+    @Test
+    void noCarriedWeaponsGivesAnEmptyMap() {
+        CalculatedStats stats = CharacterCalculator.calculate(inputWithWeapons(10, 10, FIGHTER_RULES, List.of()));
+
+        assertThat(stats.carriedWeaponModifiers()).isEmpty();
+    }
 }

@@ -1,6 +1,12 @@
 package com.an.character_app.character.dto;
 
 import com.an.character_app.calc.CalculatedStats;
+import com.an.character_app.calc.WeaponTrainingRuleFacts;
+import com.an.character_app.rules.model.ArmorCategory;
+import com.an.character_app.rules.model.Tool;
+
+import java.util.List;
+import java.util.Set;
 
 public record CharacterSheetResponse(
         Long id,
@@ -9,6 +15,10 @@ public record CharacterSheetResponse(
         String speciesName,
         String className,
         String backgroundName,
-        CalculatedStats calculatedStats
+        CalculatedStats calculatedStats,
+        Set<Tool> toolProficiencies,
+        Set<ArmorCategory> armorTraining,
+        List<WeaponTrainingRuleFacts> weaponTraining,
+        List<CarriedWeaponResponse> carriedWeapons
 ) {
 }

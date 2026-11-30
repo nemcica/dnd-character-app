@@ -1,15 +1,8 @@
 package com.an.character_app.character.repository;
 
-import com.an.character_app.character.model.AbilityScores;
-import com.an.character_app.character.model.PlayerCharacter;
-import com.an.character_app.character.model.SkillProficiencyGrant;
-import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.ProficiencyLevel;
-import com.an.character_app.rules.model.Skill;
-import com.an.character_app.rules.repository.ArmorDefRepository;
-import com.an.character_app.rules.repository.BackgroundDefRepository;
-import com.an.character_app.rules.repository.ClassDefRepository;
-import com.an.character_app.rules.repository.SpeciesDefRepository;
+import com.an.character_app.character.model.*;
+import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.repository.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +39,9 @@ class PlayerCharacterRepositoryTest {
 
     @Autowired
     ArmorDefRepository armorDefRepository;
+
+    @Autowired
+    WeaponDefRepository weaponDefRepository;
 
     @Autowired
     EntityManager entityManager;
@@ -94,5 +90,152 @@ class PlayerCharacterRepositoryTest {
                 );
 
 
+    }
+
+    @Test
+    void savesAndLoadsToolProficiencyGrants() {
+        PlayerCharacter c = newTestCharacter();
+        c.addToolProficiencyGrant(Tool.CALLIGRAPHERS_SUPPLIES, "BACKGROUND:acolyte");
+        c.addToolProficiencyGrant(Tool.THIEVES_TOOLS, "CLASS:rogue");
+
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        PlayerCharacter loaded = playerCharacterRepository.findById(id).orElseThrow();
+
+        assertThat(loaded.getToolProficiencyGrants())
+                .extracting(ToolProficiencyGrant::getTool, ToolProficiencyGrant::getSource)
+                .containsExactlyInAnyOrder(
+                        tuple(Tool.CALLIGRAPHERS_SUPPLIES, "BACKGROUND:acolyte"),
+                        tuple(Tool.THIEVES_TOOLS, "CLASS:rogue"));
+    }
+
+    @Test
+    void sameToolFromTwoSourcesIsStoredTwice() {
+        PlayerCharacter c = newTestCharacter();
+        c.addToolProficiencyGrant(Tool.THIEVES_TOOLS, "CLASS:rogue");
+        c.addToolProficiencyGrant(Tool.THIEVES_TOOLS, "BACKGROUND:criminal");
+
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        assertThat(playerCharacterRepository.findById(id).orElseThrow().getToolProficiencyGrants())
+                .extracting(ToolProficiencyGrant::getSource)
+                .containsExactlyInAnyOrder("CLASS:rogue", "BACKGROUND:criminal");
+    }
+
+    @Test
+    void deletingCharacterDeletesItsToolGrants() {
+        PlayerCharacter c = newTestCharacter();
+        c.addToolProficiencyGrant(Tool.THIEVES_TOOLS, "CLASS:rogue");
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        playerCharacterRepository.deleteById(id);
+        playerCharacterRepository.flush();
+        entityManager.clear();
+
+        Number remaining = (Number) entityManager
+                .createNativeQuery("select count(*) from tool_proficiency_grant where player_character_id = :id")
+                .setParameter("id", id)
+                .getSingleResult();
+        assertThat(remaining.longValue()).isZero();
+    }
+
+    @Test
+    void savesAndLoadsArmorTrainingGrants() {
+        PlayerCharacter c = newTestCharacter();
+        c.addArmorTrainingGrant(ArmorCategory.LIGHT, "CLASS:rogue");
+        c.addArmorTrainingGrant(ArmorCategory.SHIELD, "FEAT:test");
+
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        assertThat(playerCharacterRepository.findById(id).orElseThrow().getArmorTrainingGrants())
+                .extracting(ArmorTrainingGrant::getArmorCategory, ArmorTrainingGrant::getSource)
+                .containsExactlyInAnyOrder(
+                        tuple(ArmorCategory.LIGHT, "CLASS:rogue"),
+                        tuple(ArmorCategory.SHIELD, "FEAT:test"));
+    }
+
+    @Test
+    void deletingCharacterDeletesItsArmorTrainingGrants() {
+        PlayerCharacter c = newTestCharacter();
+        c.addArmorTrainingGrant(ArmorCategory.LIGHT, "CLASS:rogue");
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        playerCharacterRepository.deleteById(id);
+        playerCharacterRepository.flush();
+        entityManager.clear();
+
+        Number remaining = (Number) entityManager
+                .createNativeQuery("select count(*) from armor_training_grant where player_character_id = :id")
+                .setParameter("id", id)
+                .getSingleResult();
+        assertThat(remaining.longValue()).isZero();
+    }
+
+    @Test
+    void savesAndLoadsCarriedWeapons() {
+        PlayerCharacter c = newTestCharacter();
+        c.addCarriedWeapon(weaponDefRepository.findById("longsword").orElseThrow());
+        c.addCarriedWeapon(weaponDefRepository.findById("dagger").orElseThrow());
+
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        PlayerCharacter loaded = playerCharacterRepository.findById(id).orElseThrow();
+
+        assertThat(loaded.getCarriedWeapons())
+                .extracting(cw -> cw.getWeapon().getId())
+                .containsExactlyInAnyOrder("longsword", "dagger");
+    }
+
+    @Test
+    void sameWeaponCanBeCarriedTwice() {
+        PlayerCharacter c = newTestCharacter();
+        WeaponDef dagger = weaponDefRepository.findById("dagger").orElseThrow();
+        c.addCarriedWeapon(dagger);
+        c.addCarriedWeapon(dagger);
+
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        assertThat(playerCharacterRepository.findById(id).orElseThrow().getCarriedWeapons())
+                .extracting(cw -> cw.getWeapon().getId())
+                .containsExactly("dagger", "dagger");
+    }
+
+    @Test
+    void deletingCharacterDeletesItsCarriedWeapons() {
+        PlayerCharacter c = newTestCharacter();
+        c.addCarriedWeapon(weaponDefRepository.findById("longsword").orElseThrow());
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        playerCharacterRepository.deleteById(id);
+        playerCharacterRepository.flush();
+        entityManager.clear();
+
+        Number remaining = (Number) entityManager
+                .createNativeQuery("select count(*) from carried_weapon where player_character_id = :id")
+                .setParameter("id", id)
+                .getSingleResult();
+        assertThat(remaining.longValue()).isZero();
+    }
+
+    @Test
+    void deletingCharacterKeepsTheCatalogWeapon() {
+        PlayerCharacter c = newTestCharacter();
+        c.addCarriedWeapon(weaponDefRepository.findById("longsword").orElseThrow());
+        Long id = playerCharacterRepository.saveAndFlush(c).getId();
+        entityManager.clear();
+
+        playerCharacterRepository.deleteById(id);
+        playerCharacterRepository.flush();
+        entityManager.clear();
+
+        assertThat(weaponDefRepository.findById("longsword")).isPresent();
     }
 }

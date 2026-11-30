@@ -2,9 +2,11 @@ package com.an.character_app.character.dto;
 
 import com.an.character_app.rules.model.Ability;
 import com.an.character_app.rules.model.Skill;
+import com.an.character_app.rules.model.Tool;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -38,6 +40,13 @@ public record CreateCharacterRequest(
         String shieldId,
 
         @NotEmpty
-        Set<@NotNull Skill> classSkills
+        Set<@NotNull Skill> classSkills,
+
+        Tool backgroundTool,
+
+        Set<@NotNull Tool> classTools,
+
+        @Size(max = 10)
+        List<@NotBlank String> carriedWeaponIds
 ) {
 }

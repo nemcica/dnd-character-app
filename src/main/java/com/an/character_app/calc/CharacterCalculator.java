@@ -1,14 +1,8 @@
 package com.an.character_app.calc;
 
-import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.ArmorCategory;
-import com.an.character_app.rules.model.ProficiencyLevel;
-import com.an.character_app.rules.model.Skill;
+import com.an.character_app.rules.model.*;
 
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public final class CharacterCalculator {
 
@@ -47,6 +41,30 @@ public final class CharacterCalculator {
         return hp;
     }
 
+    public static Set<ArmorWarning> armorWarnings(ArmorFacts armor, Set<ArmorCategory> training, int totalStrength) {
+        Set<ArmorWarning> warnings = EnumSet.noneOf(ArmorWarning.class);
+
+        if (armor.category() != null) {
+            if (!training.contains(armor.category())) {
+                warnings.add(ArmorWarning.UNTRAINED_ARMOR);
+            }
+            if (armor.minStrRequired() != null && totalStrength < armor.minStrRequired()) {
+                warnings.add(ArmorWarning.STR_REQUIREMENT);
+            }
+            if (armor.stealthDisadvantage()) {
+                warnings.add(ArmorWarning.STEALTH_DISADVANTAGE);
+            }
+        }
+        if (armor.shieldEquipped() && !training.contains(ArmorCategory.SHIELD)) {
+            warnings.add(ArmorWarning.UNTRAINED_SHIELD);
+        }
+        return warnings;
+    }
+
+    public static int effectiveShieldBonus(Set<ArmorCategory> training, int bonus) {
+        return training.contains(ArmorCategory.SHIELD) ? bonus : 0;
+    }
+
     public static int armorClass(int dexModifier, ArmorCategory category, Integer baseAc, Integer dexCap, int shieldBonus) {
         int total;
         if (category == null || baseAc == null) {
@@ -67,6 +85,35 @@ public final class CharacterCalculator {
 
     public static int passiveScore(int skillModifier) {
         return 10 + skillModifier;
+    }
+
+    public static boolean isWeaponProficient(Set<WeaponTrainingRuleFacts> rules, WeaponFacts weapon) {
+        return rules.stream().anyMatch(rule ->
+                rule.category() == weapon.category()
+                        && (rule.requiredProperty() == null
+                        || weapon.properties().contains(rule.requiredProperty())));
+    }
+
+    public static int weaponHitModifier(WeaponFacts weapon, int strMod, int dexMod, int proficiencyBonus, Set<WeaponTrainingRuleFacts> trainingRules) {
+        int hitModifier = 0;
+        if (isWeaponProficient(trainingRules, weapon)) {
+            hitModifier += proficiencyBonus;
+        }
+        return hitModifier + abilityModifierForWeaponCalc(weapon, strMod, dexMod);
+    }
+
+    public static int weaponDamageModifier(WeaponFacts weapon, int strMod, int dexMod) {
+        return abilityModifierForWeaponCalc(weapon, strMod, dexMod);
+    }
+
+    public static int abilityModifierForWeaponCalc(WeaponFacts weapon, int strMod, int dexMod) {
+        if (weapon.properties().contains(WeaponProperty.FINESSE)) {
+            return Math.max(strMod, dexMod);
+        } else if (weapon.meleeOrRanged() == MeleeOrRanged.RANGED) {
+            return dexMod;
+        } else {
+            return strMod;
+        }
     }
 
     public static CalculatedStats calculate(CharacterInput characterInput) {
@@ -96,13 +143,23 @@ public final class CharacterCalculator {
 
         int maxHp = maxHp(characterInput.hitDie(), Collections.nCopies(characterInput.level() - 1, characterInput.hitDie()), abilities.get(Ability.CON).modifier());
 
-        int armorClass = armorClass(abilities.get(Ability.DEX).modifier(), characterInput.armorCategory(), characterInput.baseAc(), characterInput.dexCap(), characterInput.shieldBonus());
+        int armorClass = armorClass(abilities.get(Ability.DEX).modifier(), characterInput.armor().category(), characterInput.armor().baseAc(), characterInput.armor().dexCap(), effectiveShieldBonus(characterInput.armorTraining(), characterInput.armor().shieldBonus()));
 
         int initiative = initiative(abilities.get(Ability.DEX).modifier(), 0); //TO-DO: add initiative bonuses to char input
 
         int passivePerception = passiveScore(skills.get(Skill.PERCEPTION));
         int passiveInsight = passiveScore(skills.get(Skill.INSIGHT));
         int passiveInvestigation = passiveScore(skills.get(Skill.INVESTIGATION));
+
+        Set<ArmorWarning> armorWarnings = armorWarnings(characterInput.armor(), characterInput.armorTraining(), abilities.get(Ability.STR).total());
+
+        Map<Long, WeaponModifiers> carriedWeaponModifiers = new HashMap<>();
+
+        for (WeaponFacts w : characterInput.carriedWeapons()) {
+            int hitModifier = weaponHitModifier(w, abilities.get(Ability.STR).modifier(), abilities.get(Ability.DEX).modifier(), proficiencyBonus, characterInput.weaponTraining());
+            int damageModifier = weaponDamageModifier(w, abilities.get(Ability.STR).modifier(), abilities.get(Ability.DEX).modifier());
+            carriedWeaponModifiers.put(w.carriedWeaponId(), new WeaponModifiers(hitModifier, damageModifier));
+        }
 
         return new CalculatedStats(
                 proficiencyBonus,
@@ -114,7 +171,9 @@ public final class CharacterCalculator {
                 initiative,
                 passivePerception,
                 passiveInsight,
-                passiveInvestigation
+                passiveInvestigation,
+                armorWarnings,
+                carriedWeaponModifiers
         );
     }
 }

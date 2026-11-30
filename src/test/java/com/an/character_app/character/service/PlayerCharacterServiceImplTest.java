@@ -1,20 +1,17 @@
 package com.an.character_app.character.service;
 
+import com.an.character_app.calc.CalculatedStats;
 import com.an.character_app.character.TestCharacters;
 import com.an.character_app.character.dto.AbilityScoresRequest;
+import com.an.character_app.character.dto.CarriedWeaponResponse;
 import com.an.character_app.character.dto.CharacterSheetResponse;
 import com.an.character_app.character.dto.CreateCharacterRequest;
-import com.an.character_app.character.model.AbilityScoreModifier;
-import com.an.character_app.character.model.PlayerCharacter;
-import com.an.character_app.character.model.SkillProficiencyGrant;
+import com.an.character_app.character.model.*;
 import com.an.character_app.character.repository.PlayerCharacterRepository;
 import com.an.character_app.exception.InvalidCharacterException;
 import com.an.character_app.character.mapper.AbilityScoresMapper;
 import com.an.character_app.rules.model.*;
-import com.an.character_app.rules.repository.ArmorDefRepository;
-import com.an.character_app.rules.repository.BackgroundDefRepository;
-import com.an.character_app.rules.repository.ClassDefRepository;
-import com.an.character_app.rules.repository.SpeciesDefRepository;
+import com.an.character_app.rules.repository.*;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,6 +47,8 @@ class PlayerCharacterServiceImplTest {
     BackgroundDefRepository backgroundDefRepository;
     @Mock
     ArmorDefRepository armorDefRepository;
+    @Mock
+    WeaponDefRepository weaponDefRepository;
     @Spy
     AbilityScoresMapper abilityScoresMapper = Mappers.getMapper(AbilityScoresMapper.class);
     @InjectMocks
@@ -63,7 +62,7 @@ class PlayerCharacterServiceImplTest {
                 new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
                 classId, speciesId, backgroundId,
                 Map.of(Ability.STR, 2, Ability.CON, 1),
-                null, null, null);
+                null, null, null, null, null, null);
     }
 
     private void stubValidClassSpeciesBackground() {
@@ -81,7 +80,7 @@ class PlayerCharacterServiceImplTest {
                 new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
                 "fighter", "human", "soldier",
                 Map.of(Ability.STR, 2, Ability.CON, 1),
-                armorId, shieldId, null);
+                armorId, shieldId, null, null, null, null);
     }
 
     private void stubLookupsWithBackgroundOptions(Ability... options) {
@@ -112,7 +111,7 @@ class PlayerCharacterServiceImplTest {
                 new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
                 "fighter", "human", "soldier",
                 Map.of(Ability.STR, 2, Ability.CON, 1),
-                null, null, classSKills);
+                null, null, classSKills, null, null, null);
     }
 
     private CreateCharacterRequest requestWithBonuses(Map<Ability, Integer> bonuses) {
@@ -120,7 +119,7 @@ class PlayerCharacterServiceImplTest {
                 "Test", 1,
                 new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
                 "fighter", "human", "soldier",
-                bonuses, null, null, null);
+                bonuses, null, null, null, null, null, null);
     }
 
     private void stubSavePersistsWithId(Long id) {
@@ -264,6 +263,7 @@ class PlayerCharacterServiceImplTest {
         when(soldier.getName()).thenReturn("Soldier");
         when(soldier.getSkills()).thenReturn(Set.of(Skill.ATHLETICS));
         when(soldier.getAbilityOptions()).thenReturn(Set.of(Ability.STR, Ability.DEX, Ability.CON));
+        when(soldier.getToolCategory()).thenReturn(ToolCategory.GAMING_SET);
 
         when(classDefRepository.findById("fighter")).thenReturn(Optional.of(fighter));
         when(speciesDefRepository.findById("human")).thenReturn(Optional.of(human));
@@ -275,7 +275,7 @@ class PlayerCharacterServiceImplTest {
                 new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
                 "fighter", "human", "soldier",
                 Map.of(Ability.STR, 2, Ability.CON, 1),
-                null, null, Set.of(Skill.ANIMAL_HANDLING, Skill.ACROBATICS));
+                null, null, Set.of(Skill.ANIMAL_HANDLING, Skill.ACROBATICS), Tool.DICE, null, null);
 
         CharacterSheetResponse sheet = service.createCharacter(request);
 
@@ -370,6 +370,7 @@ class PlayerCharacterServiceImplTest {
         when(soldier.getName()).thenReturn("Soldier");
         when(soldier.getSkills()).thenReturn(Set.of(Skill.ATHLETICS, Skill.INTIMIDATION));
         when(soldier.getAbilityOptions()).thenReturn(Set.of(Ability.STR, Ability.DEX, Ability.CON));
+        when(soldier.getToolCategory()).thenReturn(ToolCategory.GAMING_SET);
 
         when(classDefRepository.findById("fighter")).thenReturn(Optional.of(fighter));
         when(speciesDefRepository.findById("human")).thenReturn(Optional.of(human));
@@ -382,7 +383,7 @@ class PlayerCharacterServiceImplTest {
                 "fighter", "human", "soldier",
                 Map.of(Ability.STR, 2, Ability.CON, 1),
                 null, null,
-                Set.of(Skill.PERCEPTION, Skill.ACROBATICS));
+                Set.of(Skill.PERCEPTION, Skill.ACROBATICS), Tool.DICE, null, null);
 
         service.createCharacter(request);
 
@@ -400,4 +401,469 @@ class PlayerCharacterServiceImplTest {
                         tuple(Skill.ACROBATICS, ProficiencyLevel.PROFICIENT, "CLASS:fighter"));
     }
 
+    private void stubLookupsWithBackgroundTool(Tool fixedTool, ToolCategory toolCategory) {
+        ClassDef fighter = mock(ClassDef.class);
+        lenient().when(fighter.getId()).thenReturn("fighter");
+        lenient().when(fighter.getName()).thenReturn("Fighter");
+        lenient().when(fighter.getHitDie()).thenReturn(10);
+        lenient().when(fighter.getSavingThrows()).thenReturn(Set.of(Ability.STR, Ability.CON));
+        lenient().when(fighter.getSkillChoiceCount()).thenReturn(2);
+        lenient().when(fighter.getSkillOptions())
+                .thenReturn(Set.of(Skill.ACROBATICS, Skill.ATHLETICS, Skill.PERCEPTION));
+
+        SpeciesDef human = mock(SpeciesDef.class);
+        lenient().when(human.getName()).thenReturn("Human");
+
+        BackgroundDef background = mock(BackgroundDef.class);
+        lenient().when(background.getId()).thenReturn("soldier");
+        lenient().when(background.getName()).thenReturn("Soldier");
+        lenient().when(background.getSkills()).thenReturn(Set.of());     // no overlap with the class picks
+        lenient().when(background.getAbilityOptions())
+                .thenReturn(Set.of(Ability.STR, Ability.DEX, Ability.CON));
+        lenient().when(background.getTool()).thenReturn(fixedTool);
+        lenient().when(background.getToolCategory()).thenReturn(toolCategory);
+
+        lenient().when(classDefRepository.findById("fighter")).thenReturn(Optional.of(fighter));
+        lenient().when(speciesDefRepository.findById("human")).thenReturn(Optional.of(human));
+        lenient().when(backgroundDefRepository.findById("soldier")).thenReturn(Optional.of(background));
+    }
+
+    private CreateCharacterRequest requestWithBackgroundTool(Tool backgroundTool) {
+        return new CreateCharacterRequest(
+                "Test", 5,
+                new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
+                "fighter", "human", "soldier",
+                Map.of(Ability.STR, 2, Ability.CON, 1),
+                null, null,
+                Set.of(Skill.ACROBATICS, Skill.PERCEPTION),
+                backgroundTool, null, null);
+    }
+
+    @Test
+    void rejectsRequestToolWhenBackgroundToolIsFixed() {
+        stubLookupsWithBackgroundTool(Tool.THIEVES_TOOLS, null);
+
+        assertThatThrownBy(() -> service.createCharacter(
+                requestWithBackgroundTool(Tool.CALLIGRAPHERS_SUPPLIES)))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("fixed tool");
+    }
+
+    @Test
+    void rejectsMissingToolWhenBackgroundHasToolCategory() {
+        stubLookupsWithBackgroundTool(null, ToolCategory.GAMING_SET);
+
+        assertThatThrownBy(() -> service.createCharacter(requestWithBackgroundTool(null)))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("requires you to select");
+    }
+
+    @Test
+    void rejectsToolFromWrongCategory() {
+        stubLookupsWithBackgroundTool(null, ToolCategory.GAMING_SET);
+
+        assertThatThrownBy(() -> service.createCharacter(
+                requestWithBackgroundTool(Tool.THIEVES_TOOLS)))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("GAMING_SET");
+    }
+
+    @Test
+    void createsGrantFromBackgroundsFixedTool() {
+        stubLookupsWithBackgroundTool(Tool.CALLIGRAPHERS_SUPPLIES, null);
+        stubSavePersistsWithId(1L);
+
+        CharacterSheetResponse sheet = service.createCharacter(requestWithBackgroundTool(null));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getToolProficiencyGrants())
+                .extracting(ToolProficiencyGrant::getTool, ToolProficiencyGrant::getSource)
+                .containsExactly(tuple(Tool.CALLIGRAPHERS_SUPPLIES, "BACKGROUND:soldier"));
+        assertThat(sheet.toolProficiencies()).containsExactly(Tool.CALLIGRAPHERS_SUPPLIES);
+    }
+
+    @Test
+    void createsGrantFromChosenToolWhenBackgroundHasToolCategory() {
+        stubLookupsWithBackgroundTool(null, ToolCategory.GAMING_SET);
+        stubSavePersistsWithId(1L);
+
+        CharacterSheetResponse sheet = service.createCharacter(
+                requestWithBackgroundTool(Tool.DICE));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getToolProficiencyGrants())
+                .extracting(ToolProficiencyGrant::getTool, ToolProficiencyGrant::getSource)
+                .containsExactly(tuple(Tool.DICE, "BACKGROUND:soldier"));
+        assertThat(sheet.toolProficiencies()).containsExactly(Tool.DICE);
+    }
+
+    private void stubLookupsWithClassTools(Tool backgroundFixedTool, Set<Tool> classFixedTools,
+                                           Set<ToolCategory> classToolCategories, int classToolChoiceCount) {
+        ClassDef fighter = mock(ClassDef.class);
+        lenient().when(fighter.getId()).thenReturn("fighter");
+        lenient().when(fighter.getName()).thenReturn("Fighter");
+        lenient().when(fighter.getHitDie()).thenReturn(10);
+        lenient().when(fighter.getSavingThrows()).thenReturn(Set.of(Ability.STR, Ability.CON));
+        lenient().when(fighter.getSkillChoiceCount()).thenReturn(2);
+        lenient().when(fighter.getSkillOptions())
+                .thenReturn(Set.of(Skill.ACROBATICS, Skill.ATHLETICS, Skill.PERCEPTION));
+        lenient().when(fighter.getFixedToolProficiencies()).thenReturn(classFixedTools);
+        lenient().when(fighter.getToolChoiceCategories()).thenReturn(classToolCategories);
+        lenient().when(fighter.getToolChoiceCount()).thenReturn(classToolChoiceCount);
+
+        SpeciesDef human = mock(SpeciesDef.class);
+        lenient().when(human.getName()).thenReturn("Human");
+
+        BackgroundDef background = mock(BackgroundDef.class);
+        lenient().when(background.getId()).thenReturn("soldier");
+        lenient().when(background.getName()).thenReturn("Soldier");
+        lenient().when(background.getSkills()).thenReturn(Set.of());
+        lenient().when(background.getAbilityOptions())
+                .thenReturn(Set.of(Ability.STR, Ability.DEX, Ability.CON));
+        lenient().when(background.getTool()).thenReturn(backgroundFixedTool);
+        lenient().when(background.getToolCategory()).thenReturn(null);
+
+        lenient().when(classDefRepository.findById("fighter")).thenReturn(Optional.of(fighter));
+        lenient().when(speciesDefRepository.findById("human")).thenReturn(Optional.of(human));
+        lenient().when(backgroundDefRepository.findById("soldier")).thenReturn(Optional.of(background));
+    }
+
+    private CreateCharacterRequest requestWithClassTools(Set<Tool> classTools) {
+        return new CreateCharacterRequest(
+                "Test", 5,
+                new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
+                "fighter", "human", "soldier",
+                Map.of(Ability.STR, 2, Ability.CON, 1),
+                null, null,
+                Set.of(Skill.ACROBATICS, Skill.PERCEPTION),
+                null,
+                classTools, null);
+    }
+
+    private WeaponDef weaponMock(String id) {
+        WeaponDef w = mock(WeaponDef.class);
+        lenient().when(w.getId()).thenReturn(id);
+        lenient().when(w.getName()).thenReturn(id);
+        lenient().when(w.getDamageDice()).thenReturn("1d4");
+        lenient().when(w.getDamageType()).thenReturn(DamageType.PIERCING);
+        lenient().when(w.getWeaponCategory()).thenReturn(WeaponCategory.SIMPLE);
+        lenient().when(w.getMeleeOrRanged()).thenReturn(MeleeOrRanged.MELEE);
+        lenient().when(w.getWeaponProperties()).thenReturn(Set.of());
+        lenient().when(w.getWeaponMastery()).thenReturn(WeaponMastery.NICK);
+        return w;
+    }
+
+    private CreateCharacterRequest requestWithWeapons(List<String> weapons) {
+        return new CreateCharacterRequest(
+                "Test", 5,
+                new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
+                "fighter", "human", "soldier",
+                Map.of(Ability.STR, 2, Ability.CON, 1),
+                null, null,
+                Set.of(Skill.ACROBATICS, Skill.PERCEPTION),
+                null,
+                null,
+                weapons);
+    }
+
+    @Test
+    void rejectsClassToolsWhenClassAllowsNoChoices() {
+        stubLookupsWithClassTools(Tool.CALLIGRAPHERS_SUPPLIES, Set.of(), Set.of(), 0);
+
+        assertThatThrownBy(() -> service.createCharacter(requestWithClassTools(Set.of(Tool.DICE))))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("requires 0")
+                .hasMessageContaining("1 were provided");
+    }
+
+    @Test
+    void rejectsMissingClassToolsWhenClassRequiresChoices() {
+        stubLookupsWithClassTools(Tool.CALLIGRAPHERS_SUPPLIES, Set.of(), Set.of(ToolCategory.GAMING_SET), 1);
+
+        assertThatThrownBy(() -> service.createCharacter(requestWithClassTools(Set.of())))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("requires 1")
+                .hasMessageContaining("0 were provided");
+    }
+
+    @Test
+    void rejectsTooFewClassTools() {
+        stubLookupsWithClassTools(Tool.CALLIGRAPHERS_SUPPLIES, Set.of(), Set.of(ToolCategory.GAMING_SET), 2);
+
+        assertThatThrownBy(() -> service.createCharacter(requestWithClassTools(Set.of(Tool.DICE))))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("requires 2")
+                .hasMessageContaining("1 were provided");
+    }
+
+    @Test
+    void rejectsTooManyClassTools() {
+        stubLookupsWithClassTools(Tool.CALLIGRAPHERS_SUPPLIES, Set.of(), Set.of(ToolCategory.GAMING_SET), 1);
+
+        assertThatThrownBy(() -> service.createCharacter(
+                requestWithClassTools(Set.of(Tool.DICE, Tool.THIEVES_TOOLS))))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("requires 1")
+                .hasMessageContaining("2 were provided");
+    }
+
+    @Test
+    void rejectsClassToolFromDisallowedCategory() {
+        stubLookupsWithClassTools(Tool.CALLIGRAPHERS_SUPPLIES, Set.of(), Set.of(ToolCategory.GAMING_SET), 1);
+
+        assertThatThrownBy(() -> service.createCharacter(
+                requestWithClassTools(Set.of(Tool.THIEVES_TOOLS))))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("THIEVES_TOOLS")
+                .hasMessageContaining("GAMING_SET");
+    }
+
+    @Test
+    void createsGrantsForClassFixedTools() {
+        stubLookupsWithClassTools(Tool.CALLIGRAPHERS_SUPPLIES, Set.of(Tool.THIEVES_TOOLS), Set.of(), 0);
+        stubSavePersistsWithId(1L);
+
+        CharacterSheetResponse sheet = service.createCharacter(requestWithClassTools(Set.of()));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getToolProficiencyGrants())
+                .extracting(ToolProficiencyGrant::getTool, ToolProficiencyGrant::getSource)
+                .containsExactlyInAnyOrder(
+                        tuple(Tool.THIEVES_TOOLS, "CLASS:fighter"),
+                        tuple(Tool.CALLIGRAPHERS_SUPPLIES, "BACKGROUND:soldier"));
+        assertThat(sheet.toolProficiencies())
+                .containsExactlyInAnyOrder(Tool.THIEVES_TOOLS, Tool.CALLIGRAPHERS_SUPPLIES);
+    }
+
+    @Test
+    void createsGrantsForChosenClassTools() {
+        stubLookupsWithClassTools(Tool.CALLIGRAPHERS_SUPPLIES, Set.of(), Set.of(ToolCategory.GAMING_SET), 1);
+        stubSavePersistsWithId(1L);
+
+        CharacterSheetResponse sheet = service.createCharacter(requestWithClassTools(Set.of(Tool.DICE)));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getToolProficiencyGrants())
+                .extracting(ToolProficiencyGrant::getTool, ToolProficiencyGrant::getSource)
+                .containsExactlyInAnyOrder(
+                        tuple(Tool.DICE, "CLASS:fighter"),
+                        tuple(Tool.CALLIGRAPHERS_SUPPLIES, "BACKGROUND:soldier"));
+        assertThat(sheet.toolProficiencies())
+                .containsExactlyInAnyOrder(Tool.DICE, Tool.CALLIGRAPHERS_SUPPLIES);
+    }
+
+    @Test
+    void sameToolFromClassAndBackgroundIsStoredTwiceButListedOnce() {
+        stubLookupsWithClassTools(Tool.THIEVES_TOOLS, Set.of(Tool.THIEVES_TOOLS), Set.of(), 0);
+        stubSavePersistsWithId(1L);
+
+        CharacterSheetResponse sheet = service.createCharacter(requestWithClassTools(Set.of()));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getToolProficiencyGrants())
+                .extracting(ToolProficiencyGrant::getSource)
+                .containsExactlyInAnyOrder("CLASS:fighter", "BACKGROUND:soldier");
+        assertThat(sheet.toolProficiencies()).containsExactly(Tool.THIEVES_TOOLS);
+    }
+
+    private void stubLookupsWithArmorTraining(Set<ArmorCategory> armorTraining) {
+        ClassDef fighter = mock(ClassDef.class);
+        lenient().when(fighter.getId()).thenReturn("fighter");
+        lenient().when(fighter.getName()).thenReturn("Fighter");
+        lenient().when(fighter.getHitDie()).thenReturn(10);
+        lenient().when(fighter.getSavingThrows()).thenReturn(Set.of(Ability.STR, Ability.CON));
+        lenient().when(fighter.getSkillChoiceCount()).thenReturn(2);
+        lenient().when(fighter.getSkillOptions())
+                .thenReturn(Set.of(Skill.ACROBATICS, Skill.ATHLETICS, Skill.PERCEPTION));
+        lenient().when(fighter.getArmorTraining()).thenReturn(armorTraining);
+
+        SpeciesDef human = mock(SpeciesDef.class);
+        lenient().when(human.getName()).thenReturn("Human");
+
+        BackgroundDef background = mock(BackgroundDef.class);
+        lenient().when(background.getId()).thenReturn("soldier");
+        lenient().when(background.getName()).thenReturn("Soldier");
+        lenient().when(background.getSkills()).thenReturn(Set.of());
+        lenient().when(background.getAbilityOptions())
+                .thenReturn(Set.of(Ability.STR, Ability.DEX, Ability.CON));
+        lenient().when(background.getTool()).thenReturn(Tool.CALLIGRAPHERS_SUPPLIES);
+
+        lenient().when(classDefRepository.findById("fighter")).thenReturn(Optional.of(fighter));
+        lenient().when(speciesDefRepository.findById("human")).thenReturn(Optional.of(human));
+        lenient().when(backgroundDefRepository.findById("soldier")).thenReturn(Optional.of(background));
+    }
+
+    @Test
+    void createsArmorTrainingGrantsFromClass() {
+        stubLookupsWithArmorTraining(Set.of(ArmorCategory.LIGHT, ArmorCategory.SHIELD));
+        stubSavePersistsWithId(1L);
+
+        CharacterSheetResponse sheet = service.createCharacter(requestWithClassTools(Set.of()));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getArmorTrainingGrants())
+                .extracting(ArmorTrainingGrant::getArmorCategory, ArmorTrainingGrant::getSource)
+                .containsExactlyInAnyOrder(
+                        tuple(ArmorCategory.LIGHT, "CLASS:fighter"),
+                        tuple(ArmorCategory.SHIELD, "CLASS:fighter"));
+        assertThat(sheet.armorTraining())
+                .containsExactlyInAnyOrder(ArmorCategory.LIGHT, ArmorCategory.SHIELD);
+    }
+
+    @Test
+    void createsNoArmorTrainingGrantsForClassWithoutTraining() {
+        stubLookupsWithArmorTraining(Set.of());
+        stubSavePersistsWithId(1L);
+
+        CharacterSheetResponse sheet = service.createCharacter(requestWithClassTools(Set.of()));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getArmorTrainingGrants()).isEmpty();
+        assertThat(sheet.armorTraining()).isEmpty();
+    }
+
+    @Test
+    void rejectsUnknownWeaponId() {
+        stubLookupsWithBackgroundTool(Tool.CALLIGRAPHERS_SUPPLIES, null);
+        WeaponDef longsword = weaponMock("longsword");
+        when(weaponDefRepository.findAllById(List.of("longsword", "banana")))
+                .thenReturn(List.of(longsword));
+
+        assertThatThrownBy(() -> service.createCharacter(
+                requestWithWeapons(List.of("longsword", "banana"))))
+                .isInstanceOf(InvalidCharacterException.class)
+                .hasMessageContaining("banana");
+    }
+
+    @Test
+    void createsNoCarriedWeaponsWhenNoneAreRequested() {
+        stubLookupsWithBackgroundTool(Tool.CALLIGRAPHERS_SUPPLIES, null);
+        stubSavePersistsWithId(1L);
+
+        service.createCharacter(requestWithWeapons(null));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+        assertThat(captor.getValue().getCarriedWeapons()).isEmpty();
+    }
+
+    @Test
+    void keepsDuplicateWeaponsAsSeparateRows() {
+        stubLookupsWithBackgroundTool(Tool.CALLIGRAPHERS_SUPPLIES, null);
+        stubSavePersistsWithId(1L);
+        WeaponDef dagger = weaponMock("dagger");
+        when(weaponDefRepository.findAllById(List.of("dagger", "dagger")))
+                .thenReturn(List.of(dagger));
+
+        service.createCharacter(requestWithWeapons(List.of("dagger", "dagger")));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+        assertThat(captor.getValue().getCarriedWeapons())
+                .extracting(cw -> cw.getWeapon().getId())
+                .containsExactly("dagger", "dagger");
+    }
+
+    @Test
+    void createsCarriedWeaponsInTheRequestedOrder() {
+        stubLookupsWithBackgroundTool(Tool.CALLIGRAPHERS_SUPPLIES, null);
+        stubSavePersistsWithId(1L);
+        WeaponDef dagger = weaponMock("dagger");
+        WeaponDef longsword = weaponMock("longsword");
+        when(weaponDefRepository.findAllById(List.of("longsword", "dagger")))
+                .thenReturn(List.of(dagger, longsword));
+
+        service.createCharacter(requestWithWeapons(List.of("longsword", "dagger")));
+
+        ArgumentCaptor<PlayerCharacter> captor = ArgumentCaptor.forClass(PlayerCharacter.class);
+        verify(playerCharacterRepository).save(captor.capture());
+        assertThat(captor.getValue().getCarriedWeapons())
+                .extracting(cw -> cw.getWeapon().getId())
+                .containsExactly("longsword", "dagger");
+    }
+
+    private WeaponDef namedWeapon(String name, WeaponCategory category, MeleeOrRanged kind) {
+        WeaponDef w = mock(WeaponDef.class);
+        lenient().when(w.getName()).thenReturn(name);
+        lenient().when(w.getDamageDice()).thenReturn("1d6");
+        lenient().when(w.getDamageType()).thenReturn(DamageType.SLASHING);
+        lenient().when(w.getWeaponCategory()).thenReturn(category);
+        lenient().when(w.getMeleeOrRanged()).thenReturn(kind);
+        lenient().when(w.getWeaponProperties()).thenReturn(Set.of());
+        lenient().when(w.getWeaponMastery()).thenReturn(WeaponMastery.NICK);
+        return w;
+    }
+
+    private PlayerCharacter characterWithWeaponTraining() {
+        PlayerCharacter pc = testCharacters.baseCharacter();
+
+        WeaponTrainingRule simpleTraining = mock(WeaponTrainingRule.class);
+        lenient().when(simpleTraining.getCategory()).thenReturn(WeaponCategory.SIMPLE);
+
+        WeaponTrainingRule martialTraining = mock(WeaponTrainingRule.class);
+        lenient().when(martialTraining.getCategory()).thenReturn(WeaponCategory.MARTIAL);
+
+        lenient().when(pc.getCharacterClass().getWeaponTraining()).thenReturn(Set.of(simpleTraining, martialTraining));
+        return pc;
+    }
+
+    @Test
+    void sheetListsCarriedWeaponsSortedByNameThenId() {
+        PlayerCharacter pc = characterWithWeaponTraining();
+        WeaponDef dagger = namedWeapon("Dagger", WeaponCategory.SIMPLE, MeleeOrRanged.MELEE);
+        WeaponDef longsword = namedWeapon("Longsword", WeaponCategory.MARTIAL, MeleeOrRanged.MELEE);
+        pc.addCarriedWeapon(longsword);
+        pc.addCarriedWeapon(dagger);
+        pc.addCarriedWeapon(dagger);
+        ReflectionTestUtils.setField(pc.getCarriedWeapons().get(0), "id", 5L);
+        ReflectionTestUtils.setField(pc.getCarriedWeapons().get(1), "id", 3L);
+        ReflectionTestUtils.setField(pc.getCarriedWeapons().get(2), "id", 2L);
+        when(playerCharacterRepository.findById(1L)).thenReturn(Optional.of(pc));
+
+        CharacterSheetResponse sheet = service.getCharacterSheet(1L);
+
+        assertThat(sheet.carriedWeapons())
+                .extracting(CarriedWeaponResponse::name, CarriedWeaponResponse::id)
+                .containsExactly(tuple("Dagger", 2L), tuple("Dagger", 3L), tuple("Longsword", 5L));
+    }
+
+    @Test
+    void sheetCombinesCatalogDataWithCalculatedModifiers() {
+        PlayerCharacter pc = characterWithWeaponTraining();
+        WeaponDef longsword = namedWeapon("Longsword", WeaponCategory.MARTIAL, MeleeOrRanged.MELEE);
+        pc.addCarriedWeapon(longsword);
+        ReflectionTestUtils.setField(pc.getCarriedWeapons().get(0), "id", 9L);
+        when(playerCharacterRepository.findById(1L)).thenReturn(Optional.of(pc));
+
+        CharacterSheetResponse sheet = service.getCharacterSheet(1L);
+        CarriedWeaponResponse entry = sheet.carriedWeapons().get(0);
+        CalculatedStats stats = sheet.calculatedStats();
+
+        assertThat(entry.hitModifier()).isEqualTo(stats.carriedWeaponModifiers().get(9L).hitModifier());
+        assertThat(entry.damageModifier()).isEqualTo(stats.carriedWeaponModifiers().get(9L).damageModifier());
+        assertThat(entry.damage()).isEqualTo("1d6");
+        assertThat(entry.damageType()).isEqualTo(DamageType.SLASHING);
+    }
+
+    @Test
+    void sheetHasAnEmptyWeaponListWhenNoneAreCarried() {
+        PlayerCharacter pc = characterWithWeaponTraining();
+        when(playerCharacterRepository.findById(1L)).thenReturn(Optional.of(pc));
+
+        assertThat(service.getCharacterSheet(1L).carriedWeapons()).isEmpty();
+    }
 }

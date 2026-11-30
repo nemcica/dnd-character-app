@@ -52,6 +52,15 @@ public class PlayerCharacter {
     @OneToMany(mappedBy = "playerCharacter", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SkillProficiencyGrant> skillProficiencyGrants = new ArrayList<>();
 
+    @OneToMany(mappedBy = "playerCharacter", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ToolProficiencyGrant> toolProficiencyGrants = new ArrayList<>();
+
+    @OneToMany(mappedBy = "playerCharacter", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ArmorTrainingGrant> armorTrainingGrants = new ArrayList<>();
+
+    @OneToMany(mappedBy = "playerCharacter", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CarriedWeapon> carriedWeapons = new ArrayList<>();
+
     public void addAbilityScoreModifier(Ability ability, int amount, String source) {
         abilityScoreModifiers.add(new AbilityScoreModifier(this, ability, amount, source));
     }
@@ -60,4 +69,15 @@ public class PlayerCharacter {
         skillProficiencyGrants.add(new SkillProficiencyGrant(this, skill, proficiencyLevel, source));
     }
 
+    public void addToolProficiencyGrant(Tool tool, String source) {
+        toolProficiencyGrants.add(new ToolProficiencyGrant(this, tool, source));
+    }
+
+    public void addArmorTrainingGrant(ArmorCategory armorCategory, String source) {
+        armorTrainingGrants.add(new ArmorTrainingGrant(this, armorCategory, source));
+    }
+
+    public void addCarriedWeapon(WeaponDef weapon) {
+        carriedWeapons.add(new CarriedWeapon(this, weapon));
+    }
 }

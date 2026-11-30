@@ -5,6 +5,7 @@ import com.an.character_app.rules.model.ArmorCategory;
 import com.an.character_app.rules.model.ProficiencyLevel;
 import com.an.character_app.rules.model.Skill;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -15,9 +16,9 @@ public record CharacterInput(
         Map<Ability, Integer> bonusAbilityScores,
         Map<Skill, ProficiencyLevel> skillProficiencies,
         Set<Ability> savingThrowProficiencies,
-        ArmorCategory armorCategory,
-        Integer baseAc,
-        Integer dexCap,
-        int shieldBonus
+        ArmorFacts armor,
+        Set<ArmorCategory> armorTraining,
+        Set<WeaponTrainingRuleFacts> weaponTraining,
+        List<WeaponFacts> carriedWeapons
 ) {
 }
