@@ -33,10 +33,12 @@ class RulesSeedDataTest {
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16");
 
-    @Autowired BackgroundDefRepository backgroundRepo;
+    @Autowired
+    BackgroundDefRepository backgroundRepo;
     @Autowired
     ClassDefRepository classRepo;
-    @Autowired ArmorDefRepository armorRepo;
+    @Autowired
+    ArmorDefRepository armorRepo;
     @Autowired
     JdbcTemplate jdbc;
     @Autowired
@@ -120,9 +122,9 @@ class RulesSeedDataTest {
         assertThat(armor).isNotEmpty();
         for (ArmorDef a : armor) {
             switch (a.getCategory()) {
-                case LIGHT  -> assertThat(a.getDexCap()).as(a.getId()).isNull();
+                case LIGHT -> assertThat(a.getDexCap()).as(a.getId()).isNull();
                 case MEDIUM -> assertThat(a.getDexCap()).as(a.getId()).isEqualTo(2);
-                case HEAVY  -> assertThat(a.getDexCap()).as(a.getId()).isZero();
+                case HEAVY -> assertThat(a.getDexCap()).as(a.getId()).isZero();
                 case SHIELD -> assertThat(a.getBaseAc()).as(a.getId()).isEqualTo(2);
             }
         }
@@ -280,7 +282,7 @@ class RulesSeedDataTest {
         Set<WeaponTrainingRuleFacts> rules = c.getWeaponTraining().stream()
                 .map(r -> new WeaponTrainingRuleFacts(r.getCategory(), r.getRequiredProperty()))
                 .collect(Collectors.toSet());
-        WeaponFacts facts = new WeaponFacts(1L, w.getWeaponCategory(), MeleeOrRanged.MELEE,w.getWeaponProperties());
+        WeaponFacts facts = new WeaponFacts(1L, w.getWeaponCategory(), MeleeOrRanged.MELEE, w.getWeaponProperties());
 
         return CharacterCalculator.isWeaponProficient(rules, facts);
     }

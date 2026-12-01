@@ -12,63 +12,20 @@ import java.util.stream.Collectors;
 public class CharacterInputMapper {
 
     public static CharacterInput toInput(PlayerCharacter playerCharacter) {
-        Map<Ability, Integer> baseScores = new EnumMap<>(Ability.class);
-        for (Ability a : Ability.values()) {
-            baseScores.put(a, playerCharacter.getBaseAbilityScores().getAbility(a));
-        }
+        Map<Ability, Integer> baseScores = mapBaseAbilityScores(playerCharacter);
+        Map<Ability, Integer> bonusScores = mapBonusAbilityScores(playerCharacter);
 
-        Map<Ability, Integer> bonusScores = new EnumMap<>(Ability.class);
-        for (Ability a : Ability.values()) {
-            bonusScores.put(a, 0);
-        }
-        for (AbilityScoreModifier asm : playerCharacter.getAbilityScoreModifiers()) {
-            bonusScores.merge(asm.getAbility(), asm.getAmount(), Integer::sum);
-        }
+        Map<Skill, ProficiencyLevel> skillProficiencies = mapSkillProficiencies(playerCharacter);
 
-        Map<Skill, ProficiencyLevel> skillProficiencies = new EnumMap<>(Skill.class);
-        for (SkillProficiencyGrant sp : playerCharacter.getSkillProficiencyGrants()) {
-            skillProficiencies.merge(sp.getSkill(), sp.getProficiencyLevel(), (a, b) -> a.compareTo(b) >= 0 ? a : b);
-        }
+        Set<Ability> savingThrowProficiencies = mapSavingThrowProficiencies(playerCharacter);
 
-        Set<Ability> savingThrowProficiencies = EnumSet.noneOf(Ability.class);
-        savingThrowProficiencies.addAll(playerCharacter.getCharacterClass().getSavingThrows());
+        ArmorFacts armorFacts = mapArmorFacts(playerCharacter);
 
-        ArmorDef armor = playerCharacter.getArmor();
-        ArmorDef shield = playerCharacter.getShield();
+        Set<ArmorCategory> armorTraining = mapArmorTraining(playerCharacter);
 
-        ArmorFacts armorFacts = new ArmorFacts(
-                armor == null ? null : armor.getCategory(),
-                armor == null ? null : armor.getBaseAc(),
-                armor == null ? null : armor.getDexCap(),
-                armor == null ? null : armor.getMinStrRequired(),
-                armor != null && armor.isStealthDisadvantage(),
-                shield != null,
-                shield == null ? 0 : shield.getBaseAc());
+        Set<WeaponTrainingRuleFacts> weaponTraining = mapWeaponTraining(playerCharacter);
 
-        Set<ArmorCategory> armorTraining = playerCharacter.getArmorTrainingGrants().stream()
-                .map(ArmorTrainingGrant::getArmorCategory)
-                .collect(Collectors.toCollection(() -> EnumSet.noneOf(ArmorCategory.class)));
-
-        Set<WeaponTrainingRuleFacts> weaponTraining = playerCharacter.getCharacterClass().getWeaponTraining().stream()
-                .map(r -> new WeaponTrainingRuleFacts(r.getCategory(), r.getRequiredProperty())).collect(Collectors.toSet());
-
-        List<WeaponFacts> carriedWeapons = playerCharacter.getCarriedWeapons().stream()
-                .map(w -> {
-                    var weaponDef = w.getWeapon();
-
-                    EnumSet<WeaponProperty> properties = EnumSet.noneOf(WeaponProperty.class);
-                    if (weaponDef.getWeaponProperties() != null) {
-                        properties.addAll(weaponDef.getWeaponProperties());
-                    }
-
-                    return new WeaponFacts(
-                            w.getId(),
-                            weaponDef.getWeaponCategory(),
-                            weaponDef.getMeleeOrRanged(),
-                            properties
-                    );
-                })
-                .toList();
+        List<WeaponFacts> carriedWeapons = mapCarriedWeapons(playerCharacter);
 
         return new CharacterInput(
                 playerCharacter.getLevel(),
@@ -84,10 +41,95 @@ public class CharacterInputMapper {
         );
     }
 
-    private static final Comparator<WeaponTrainingRuleFacts> WEAPON_TRAINING_ORDER =
-            Comparator.comparing(WeaponTrainingRuleFacts::category)
-                    .thenComparing(WeaponTrainingRuleFacts::requiredProperty,
-                            Comparator.nullsFirst(Comparator.naturalOrder()));
+    private static Map<Ability, Integer> mapBaseAbilityScores(PlayerCharacter playerCharacter) {
+        Map<Ability, Integer> baseScores = new EnumMap<>(Ability.class);
+        for (Ability a : Ability.values()) {
+            baseScores.put(a, playerCharacter.getBaseAbilityScores().getAbility(a));
+        }
+        return baseScores;
+    }
+
+    private static Map<Ability, Integer> mapBonusAbilityScores(PlayerCharacter playerCharacter) {
+        Map<Ability, Integer> bonusScores = new EnumMap<>(Ability.class);
+        for (Ability a : Ability.values()) {
+            bonusScores.put(a, 0);
+        }
+        for (AbilityScoreModifier asm : playerCharacter.getAbilityScoreModifiers()) {
+            bonusScores.merge(asm.getAbility(), asm.getAmount(), Integer::sum);
+        }
+        return bonusScores;
+    }
+
+    private static Map<Skill, ProficiencyLevel> mapSkillProficiencies(PlayerCharacter playerCharacter) {
+        Map<Skill, ProficiencyLevel> skillProficiencies = new EnumMap<>(Skill.class);
+        for (SkillProficiencyGrant sp : playerCharacter.getSkillProficiencyGrants()) {
+            skillProficiencies.merge(
+                    sp.getSkill(),
+                    sp.getProficiencyLevel(),
+                    (a, b) -> a.compareTo(b) >= 0 ? a : b);
+        }
+        return skillProficiencies;
+    }
+
+    private static Set<Ability> mapSavingThrowProficiencies(PlayerCharacter playerCharacter) {
+        Set<Ability> savingThrowProficiencies = EnumSet.noneOf(Ability.class);
+        savingThrowProficiencies.addAll(playerCharacter.getCharacterClass().getSavingThrows());
+        return savingThrowProficiencies;
+    }
+
+    private static ArmorFacts mapArmorFacts(PlayerCharacter playerCharacter) {
+        ArmorDef armor = playerCharacter.getArmor();
+        ArmorDef shield = playerCharacter.getShield();
+
+        return new ArmorFacts(
+                armor == null ? null : armor.getCategory(),
+                armor == null ? null : armor.getBaseAc(),
+                armor == null ? null : armor.getDexCap(),
+                armor == null ? null : armor.getMinStrRequired(),
+                armor != null && armor.isStealthDisadvantage(),
+                shield != null,
+                shield == null ? 0 : shield.getBaseAc()
+        );
+    }
+
+    private static Set<ArmorCategory> mapArmorTraining(PlayerCharacter playerCharacter) {
+        return playerCharacter.getArmorTrainingGrants().stream()
+                .map(ArmorTrainingGrant::getArmorCategory)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(ArmorCategory.class)));
+    }
+
+    private static Set<WeaponTrainingRuleFacts> mapWeaponTraining(PlayerCharacter playerCharacter) {
+        return playerCharacter
+                .getCharacterClass()
+                .getWeaponTraining()
+                .stream()
+                .map(r -> new WeaponTrainingRuleFacts(
+                        r.getCategory(),
+                        r.getRequiredProperty())
+                )
+                .collect(Collectors.toSet());
+    }
+
+    private static List<WeaponFacts> mapCarriedWeapons(PlayerCharacter playerCharacter) {
+        return playerCharacter.getCarriedWeapons()
+                .stream()
+                .map(w -> {
+                    WeaponDef weaponDef = w.getWeapon();
+
+                    EnumSet<WeaponProperty> properties = EnumSet.noneOf(WeaponProperty.class);
+                    if (weaponDef.getWeaponProperties() != null) {
+                        properties.addAll(weaponDef.getWeaponProperties());
+                    }
+
+                    return new WeaponFacts(
+                            w.getId(),
+                            weaponDef.getWeaponCategory(),
+                            weaponDef.getMeleeOrRanged(),
+                            properties
+                    );
+                })
+                .toList();
+    }
 
     public static List<WeaponTrainingRuleFacts> toWeaponTrainingFacts(Set<WeaponTrainingRule> rules) {
         return rules.stream()
@@ -96,4 +138,11 @@ public class CharacterInputMapper {
                 .toList();
     }
 
+    private static final Comparator<WeaponTrainingRuleFacts> WEAPON_TRAINING_ORDER =
+            Comparator
+                    .comparing(WeaponTrainingRuleFacts::category)
+                    .thenComparing(
+                            WeaponTrainingRuleFacts::requiredProperty,
+                            Comparator.nullsFirst(Comparator.naturalOrder())
+                    );
 }

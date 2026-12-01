@@ -129,7 +129,7 @@ class CharacterCalculatorTest {
                 Map.of(),
                 Set.of(),
                 ArmorFacts.none(),
-                Set.of(),Set.of(), List.of());
+                Set.of(), Set.of(), List.of());
 
         CalculatedStats stats = CharacterCalculator.calculate(input);
 
@@ -309,7 +309,7 @@ class CharacterCalculatorTest {
             new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.LIGHT));
 
     private static WeaponFacts weapon(WeaponCategory category, WeaponProperty... properties) {
-        return new WeaponFacts(1L,category, MeleeOrRanged.MELEE,
+        return new WeaponFacts(1L, category, MeleeOrRanged.MELEE,
                 properties.length == 0 ? Set.of() : EnumSet.copyOf(Arrays.asList(properties)));
     }
 

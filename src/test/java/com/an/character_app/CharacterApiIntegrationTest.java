@@ -228,20 +228,20 @@ public class CharacterApiIntegrationTest {
     }
 
     private static final String WIZARD_BODY = """
-        {
-          "name": "Merlin",
-          "level": 3,
-          "baseAbilityScores": {
-            "strength": 8, "dexterity": 14, "constitution": 13,
-            "intelligence": 15, "wisdom": 12, "charisma": 10
-          },
-          "classId": "wizard",
-          "speciesId": "elf",
-          "backgroundId": "acolyte",
-          "backgroundAbilityBonuses": { "INT": 2, "WIS": 1 },
-          "classSkills": ["ARCANA", "HISTORY"]
-        }
-        """;
+            {
+              "name": "Merlin",
+              "level": 3,
+              "baseAbilityScores": {
+                "strength": 8, "dexterity": 14, "constitution": 13,
+                "intelligence": 15, "wisdom": 12, "charisma": 10
+              },
+              "classId": "wizard",
+              "speciesId": "elf",
+              "backgroundId": "acolyte",
+              "backgroundAbilityBonuses": { "INT": 2, "WIS": 1 },
+              "classSkills": ["ARCANA", "HISTORY"]
+            }
+            """;
 
     @Test
     void fighterSheetListsAllArmorTraining() throws Exception {
@@ -271,58 +271,58 @@ public class CharacterApiIntegrationTest {
     }
 
     private static final String WIZARD_SHIELD_BODY = """
-        {
-          "name": "Merlin",
-          "level": 3,
-          "baseAbilityScores": {
-            "strength": 8, "dexterity": 14, "constitution": 13,
-            "intelligence": 15, "wisdom": 12, "charisma": 10
-          },
-          "classId": "wizard",
-          "speciesId": "elf",
-          "backgroundId": "acolyte",
-          "backgroundAbilityBonuses": { "INT": 2, "WIS": 1 },
-          "shieldId": "shield",
-          "classSkills": ["ARCANA", "HISTORY"]
-        }
-        """;
+            {
+              "name": "Merlin",
+              "level": 3,
+              "baseAbilityScores": {
+                "strength": 8, "dexterity": 14, "constitution": 13,
+                "intelligence": 15, "wisdom": 12, "charisma": 10
+              },
+              "classId": "wizard",
+              "speciesId": "elf",
+              "backgroundId": "acolyte",
+              "backgroundAbilityBonuses": { "INT": 2, "WIS": 1 },
+              "shieldId": "shield",
+              "classSkills": ["ARCANA", "HISTORY"]
+            }
+            """;
 
     private static final String WIZARD_PLATE_SHIELD_BODY = """
-        {
-          "name": "Merlin",
-          "level": 3,
-          "baseAbilityScores": {
-            "strength": 8, "dexterity": 14, "constitution": 13,
-            "intelligence": 15, "wisdom": 12, "charisma": 10
-          },
-          "classId": "wizard",
-          "speciesId": "elf",
-          "backgroundId": "acolyte",
-          "backgroundAbilityBonuses": { "INT": 2, "WIS": 1 },
-          "armorId": "plate",
-          "shieldId": "shield",
-          "classSkills": ["ARCANA", "HISTORY"]
-        }
-        """;
+            {
+              "name": "Merlin",
+              "level": 3,
+              "baseAbilityScores": {
+                "strength": 8, "dexterity": 14, "constitution": 13,
+                "intelligence": 15, "wisdom": 12, "charisma": 10
+              },
+              "classId": "wizard",
+              "speciesId": "elf",
+              "backgroundId": "acolyte",
+              "backgroundAbilityBonuses": { "INT": 2, "WIS": 1 },
+              "armorId": "plate",
+              "shieldId": "shield",
+              "classSkills": ["ARCANA", "HISTORY"]
+            }
+            """;
 
     private static final String FIGHTER_CHAIN_SHIELD_BODY = """
-        {
-          "name": "Tom",
-          "level": 5,
-          "baseAbilityScores": {
-            "strength": 15, "dexterity": 14, "constitution": 13,
-            "intelligence": 12, "wisdom": 10, "charisma": 8
-          },
-          "classId": "fighter",
-          "speciesId": "human",
-          "backgroundId": "soldier",
-          "backgroundAbilityBonuses": { "STR": 2, "CON": 1 },
-          "armorId": "chain-mail",
-          "shieldId": "shield",
-          "classSkills": ["PERCEPTION", "ACROBATICS"],
-          "backgroundTool": "DICE"
-        }
-        """;
+            {
+              "name": "Tom",
+              "level": 5,
+              "baseAbilityScores": {
+                "strength": 15, "dexterity": 14, "constitution": 13,
+                "intelligence": 12, "wisdom": 10, "charisma": 8
+              },
+              "classId": "fighter",
+              "speciesId": "human",
+              "backgroundId": "soldier",
+              "backgroundAbilityBonuses": { "STR": 2, "CON": 1 },
+              "armorId": "chain-mail",
+              "shieldId": "shield",
+              "classSkills": ["PERCEPTION", "ACROBATICS"],
+              "backgroundTool": "DICE"
+            }
+            """;
 
     @Test
     void wizardWithShieldIsAcceptedWithLowerAcAndWarning() throws Exception {
@@ -372,21 +372,21 @@ public class CharacterApiIntegrationTest {
 
     private static String rogueBodyWithWeapons(String weaponIdsJson) {
         return """
-            {
-              "name": "Sly",
-              "level": 3,
-              "baseAbilityScores": {
-                "strength": 10, "dexterity": 15, "constitution": 14,
-                "intelligence": 12, "wisdom": 10, "charisma": 8
-              },
-              "classId": "rogue",
-              "speciesId": "human",
-              "backgroundId": "criminal",
-              "backgroundAbilityBonuses": { "DEX": 2, "CON": 1 },
-              "classSkills": ["ACROBATICS", "ATHLETICS", "DECEPTION", "INSIGHT"],
-              "carriedWeaponIds": %s
-            }
-            """.formatted(weaponIdsJson);
+                {
+                  "name": "Sly",
+                  "level": 3,
+                  "baseAbilityScores": {
+                    "strength": 10, "dexterity": 15, "constitution": 14,
+                    "intelligence": 12, "wisdom": 10, "charisma": 8
+                  },
+                  "classId": "rogue",
+                  "speciesId": "human",
+                  "backgroundId": "criminal",
+                  "backgroundAbilityBonuses": { "DEX": 2, "CON": 1 },
+                  "classSkills": ["ACROBATICS", "ATHLETICS", "DECEPTION", "INSIGHT"],
+                  "carriedWeaponIds": %s
+                }
+                """.formatted(weaponIdsJson);
     }
 
     @Test

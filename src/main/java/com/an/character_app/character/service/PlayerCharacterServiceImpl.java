@@ -38,19 +38,245 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
     private final AbilityScoresMapper abilityScoresMapper;
 
     @Override
+    @Transactional
+    public CharacterSheetResponse createCharacter(CreateCharacterRequest request) {
+        PlayerCharacter createdCharacter = new PlayerCharacter();
+
+        ClassDef playerClass = classDefRepository.findById(request.classId()).orElseThrow(() -> new InvalidCharacterException("Class with id: " + request.classId() + " does not exist."));
+        SpeciesDef playerSpecies = speciesDefRepository.findById(request.speciesId()).orElseThrow(() -> new InvalidCharacterException("Species with id: " + request.speciesId() + " does not exist."));
+        BackgroundDef playerBackground = backgroundDefRepository.findById(request.backgroundId()).orElseThrow(() -> new InvalidCharacterException("Background with id: " + request.backgroundId() + " does not exist."));
+        AbilityScores baseAbilityScores = abilityScoresMapper.toEntity(request.baseAbilityScores());
+
+        ArmorDef playerArmor = resolveArmor(request.armorId());
+        ArmorDef playerShield = resolveShield(request.shieldId());
+
+        validateBackgroundAbilityBonuses(request, playerBackground);
+        validateClassSkillChoices(request, playerClass, playerBackground);
+        validateBackgroundToolChoices(request, playerBackground);
+        Set<Tool> classTools = request.classTools() == null ? Set.of() : request.classTools();
+        validateClassToolChoices(playerClass, classTools);
+        List<WeaponDef> carriedWeapons = resolveAndValidateWeapons(request.carriedWeaponIds());
+
+        createdCharacter.setName(request.name());
+        createdCharacter.setLevel(request.level());
+        createdCharacter.setCharacterClass(playerClass);
+        createdCharacter.setSpecies(playerSpecies);
+        createdCharacter.setBackground(playerBackground);
+        createdCharacter.setArmor(playerArmor);
+        createdCharacter.setShield(playerShield);
+        createdCharacter.setBaseAbilityScores(baseAbilityScores);
+
+        applyBackgroundAbilityBonuses(request, createdCharacter, playerBackground);
+        applyBackgroundSkillProficiencies(createdCharacter, playerBackground);
+        applyClassSkillProficiencies(request, createdCharacter, playerClass);
+        applyBackgroundAndClassToolProficiencies(request, createdCharacter, playerBackground, playerClass, classTools);
+        applyClassArmorTraining(createdCharacter, playerClass);
+        carriedWeapons.forEach(createdCharacter::addCarriedWeapon);
+
+        Long savedCharacterId = playerCharacterRepository.save(createdCharacter).getId();
+
+        return getCharacterSheet(savedCharacterId);
+    }
+
+    private ArmorDef resolveArmor(String armorId) {
+        if (armorId == null) {
+            return null;
+        }
+
+        ArmorDef armor = findArmor(armorId, "Armor");
+        if (armor.getCategory() == ArmorCategory.SHIELD) {
+            throw new InvalidCharacterException("You cannot equip a shield as armor.");
+        }
+        return armor;
+    }
+
+    private ArmorDef resolveShield(String shieldId) {
+        if (shieldId == null) {
+            return null;
+        }
+
+        ArmorDef shield = findArmor(shieldId, "Shield");
+        if (shield.getCategory() != ArmorCategory.SHIELD) {
+            throw new InvalidCharacterException("You cannot equip armor as a shield.");
+        }
+        return shield;
+    }
+
+    private ArmorDef findArmor(String id, String itemType) {
+        return armorDefRepository.findById(id)
+                .orElseThrow(() -> new InvalidCharacterException(
+                        itemType + " with id: " + id + " does not exist."));
+    }
+
+    private void validateBackgroundAbilityBonuses(CreateCharacterRequest request, BackgroundDef playerBackground) {
+        int backgroundBonusValidation = 0;
+        for (Ability a : request.backgroundAbilityBonuses().keySet()) {
+            if (!playerBackground.getAbilityOptions().contains(a)) {
+                throw new InvalidCharacterException("The ability: " + a + " is not a part of the provided background.");
+            }
+            backgroundBonusValidation += request.backgroundAbilityBonuses().get(a);
+        }
+        if (backgroundBonusValidation != 3) {
+            throw new InvalidCharacterException("Total of provided ability bonuses is not correct: " + backgroundBonusValidation);
+        }
+    }
+
+    private void validateClassSkillChoices(CreateCharacterRequest request, ClassDef playerClass, BackgroundDef playerBackground) {
+        if (request.classSkills().size() != playerClass.getSkillChoiceCount())
+            throw new InvalidCharacterException("Number of selected class skills: "
+                    + request.classSkills().size()
+                    + " does not match the number of skills you can select: "
+                    + playerClass.getSkillChoiceCount());
+
+        for (Skill skill : request.classSkills()) {
+            if (!playerClass.getSkillOptions().contains(skill)) {
+                throw new InvalidCharacterException("The skill: "
+                        + skill.name()
+                        + " is not available in skill options of: "
+                        + playerClass.getName());
+            }
+            if (playerBackground.getSkills().contains(skill)) {
+                throw new InvalidCharacterException("The skill: "
+                        + skill.name()
+                        + " is already provided by background: "
+                        + playerBackground.getName());
+            }
+        }
+    }
+
+    private void validateBackgroundToolChoices(CreateCharacterRequest request, BackgroundDef playerBackground) {
+        if (playerBackground.getTool() != null && request.backgroundTool() != null) {
+            throw new InvalidCharacterException("Background "
+                    + playerBackground.getName()
+                    + " has a fixed tool proficiency and you cannot provide one.");
+        }
+        if (playerBackground.getToolCategory() != null && request.backgroundTool() == null) {
+            throw new InvalidCharacterException("Background "
+                    + playerBackground.getName()
+                    + " requires you to select an appropriate tool proficiency.");
+        }
+        if (playerBackground.getToolCategory() != null && request.backgroundTool().getToolCategory() != playerBackground.getToolCategory()) {
+            throw new InvalidCharacterException("You have to select a tool from: "
+                    + playerBackground.getToolCategory()
+                    + ", but you selected one from: "
+                    + request.backgroundTool().getToolCategory());
+        }
+    }
+
+    private void validateClassToolChoices(ClassDef playerClass, Set<Tool> classTools) {
+        Set<ToolCategory> allowedCategories = playerClass.getToolChoiceCategories();
+        int requiredClassTools = allowedCategories.isEmpty() ? 0 : playerClass.getToolChoiceCount();
+
+        if (classTools.size() != requiredClassTools) {
+            throw new InvalidCharacterException(
+                    "Class " + playerClass.getName() + " requires " + requiredClassTools
+                            + " tool proficiency choice(s), but " + classTools.size() + " were provided.");
+        }
+        for (Tool tool : classTools) {
+            if (!allowedCategories.contains(tool.getToolCategory())) {
+                throw new InvalidCharacterException(
+                        "Tool " + tool + " is not in an allowed category for class " + playerClass.getName()
+                                + ". Allowed: " + allowedCategories);
+            }
+        }
+    }
+
+    private List<WeaponDef> resolveAndValidateWeapons(List<String> weaponIds) {
+        if (weaponIds == null || weaponIds.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, WeaponDef> weaponMap = weaponDefRepository.findAllById(weaponIds).stream()
+                .collect(Collectors.toMap(WeaponDef::getId, Function.identity()));
+
+        for (String id : weaponIds) {
+            if (!weaponMap.containsKey(id)) {
+                throw new InvalidCharacterException("Weapon with id: " + id + " does not exist.");
+            }
+        }
+
+        return weaponIds.stream().map(weaponMap::get).toList();
+    }
+
+    private void applyBackgroundAbilityBonuses(CreateCharacterRequest request, PlayerCharacter createdCharacter, BackgroundDef playerBackground) {
+        for (Map.Entry<Ability, Integer> e : request.backgroundAbilityBonuses().entrySet()) {
+            createdCharacter.addAbilityScoreModifier(e.getKey(), e.getValue(), "BACKGROUND:" + playerBackground.getId());
+        }
+    }
+
+    private void applyBackgroundSkillProficiencies(PlayerCharacter createdCharacter, BackgroundDef playerBackground) {
+        for (Skill skill : playerBackground.getSkills()) {
+            createdCharacter.addSkillProficiencyGrant(skill, ProficiencyLevel.PROFICIENT, "BACKGROUND:" + playerBackground.getId());
+        }
+    }
+
+    private void applyClassSkillProficiencies(CreateCharacterRequest request, PlayerCharacter createdCharacter, ClassDef playerClass) {
+        for (Skill skill : request.classSkills()) {
+            createdCharacter.addSkillProficiencyGrant(skill, ProficiencyLevel.PROFICIENT, "CLASS:" + playerClass.getId());
+        }
+    }
+
+    private void applyBackgroundAndClassToolProficiencies(CreateCharacterRequest request, PlayerCharacter createdCharacter, BackgroundDef playerBackground, ClassDef playerClass, Set<Tool> classTools) {
+        createdCharacter.addToolProficiencyGrant(request.backgroundTool() == null ? playerBackground.getTool() : request.backgroundTool(), "BACKGROUND:" + playerBackground.getId());
+
+        for (Tool t : playerClass.getFixedToolProficiencies()) {
+            createdCharacter.addToolProficiencyGrant(t, "CLASS:" + playerClass.getId());
+        }
+
+        if (!classTools.isEmpty()) {
+            for (Tool t : classTools) {
+                createdCharacter.addToolProficiencyGrant(t, "CLASS:" + playerClass.getId());
+            }
+        }
+    }
+
+    private void applyClassArmorTraining(PlayerCharacter createdCharacter, ClassDef playerClass) {
+        for (ArmorCategory ac : playerClass.getArmorTraining()) {
+            createdCharacter.addArmorTrainingGrant(ac, "CLASS:" + playerClass.getId());
+        }
+    }
+
+    @Override
     public CharacterSheetResponse getCharacterSheet(Long id) {
         PlayerCharacter foundCharacter = playerCharacterRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Character with id: " + id + " does not exist."));
         CharacterInput input = CharacterInputMapper.toInput(foundCharacter);
         CalculatedStats stats = CharacterCalculator.calculate(input);
-        Set<Tool> toolProficiencies = foundCharacter.getToolProficiencyGrants().stream()
+        Set<Tool> toolProficiencies = collectToolProficiencies(foundCharacter);
+        Set<ArmorCategory> armorTraining = collectArmorTraining(foundCharacter);
+        List<WeaponTrainingRuleFacts> weaponTraining = CharacterInputMapper.toWeaponTrainingFacts(foundCharacter.getCharacterClass().getWeaponTraining());
+        List<CarriedWeaponResponse> carriedWeapons = collectCarriedWeapons(foundCharacter, stats);
+
+        return new CharacterSheetResponse(
+                foundCharacter.getId(),
+                foundCharacter.getName(),
+                foundCharacter.getLevel(),
+                foundCharacter.getSpecies().getName(),
+                foundCharacter.getCharacterClass().getName(),
+                foundCharacter.getBackground().getName(),
+                stats,
+                toolProficiencies,
+                armorTraining,
+                weaponTraining,
+                carriedWeapons
+        );
+    }
+
+    private Set<Tool> collectToolProficiencies(PlayerCharacter foundCharacter) {
+        return foundCharacter.getToolProficiencyGrants().stream()
                 .map(ToolProficiencyGrant::getTool)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Tool.class)));
-        Set<ArmorCategory> armorTraining = foundCharacter.getArmorTrainingGrants().stream()
+    }
+
+    private Set<ArmorCategory> collectArmorTraining(PlayerCharacter foundCharacter) {
+        return foundCharacter.getArmorTrainingGrants().stream()
                 .map(ArmorTrainingGrant::getArmorCategory)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(ArmorCategory.class)));
-        List<WeaponTrainingRuleFacts> weaponTraining = CharacterInputMapper.toWeaponTrainingFacts(foundCharacter.getCharacterClass().getWeaponTraining());
+    }
 
-        List<CarriedWeapon> sortedWeapons = foundCharacter.getCarriedWeapons().stream()
+    private List<CarriedWeaponResponse> collectCarriedWeapons(PlayerCharacter foundCharacter, CalculatedStats stats) {
+        List<CarriedWeapon> sortedWeapons = foundCharacter
+                .getCarriedWeapons()
+                .stream()
                 .sorted(Comparator.comparing((CarriedWeapon cw) -> cw.getWeapon().getName())
                         .thenComparing(CarriedWeapon::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
                 .toList();
@@ -72,151 +298,7 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                     cw.getWeapon().getWeaponMastery()
             ));
         }
-
-        return new CharacterSheetResponse(
-                foundCharacter.getId(),
-                foundCharacter.getName(),
-                foundCharacter.getLevel(),
-                foundCharacter.getSpecies().getName(),
-                foundCharacter.getCharacterClass().getName(),
-                foundCharacter.getBackground().getName(),
-                stats,
-                toolProficiencies,
-                armorTraining,
-                weaponTraining,
-                carriedWeapons
-        );
-    }
-
-    @Override
-    @Transactional
-    public CharacterSheetResponse createCharacter(CreateCharacterRequest request) {
-        PlayerCharacter createdCharacter = new PlayerCharacter();
-
-        ClassDef playerClass = classDefRepository.findById(request.classId()).orElseThrow(() -> new InvalidCharacterException("Class with id: " + request.classId() + " does not exist."));
-        SpeciesDef playerSpecies = speciesDefRepository.findById(request.speciesId()).orElseThrow(() -> new InvalidCharacterException("Species with id: " + request.speciesId() + " does not exist."));
-        BackgroundDef playerBackground = backgroundDefRepository.findById(request.backgroundId()).orElseThrow(() -> new InvalidCharacterException("Background with id: " + request.backgroundId() + " does not exist."));
-
-        ArmorDef playerArmor = null;
-        if (request.armorId() != null) {
-            playerArmor = findArmor(request.armorId(), "Armor");
-            if (playerArmor.getCategory() == ArmorCategory.SHIELD) {
-                throw new InvalidCharacterException("You cannot equip a shield as armor.");
-            }
-        }
-
-        ArmorDef playerShield = null;
-        if (request.shieldId() != null) {
-            playerShield = findArmor(request.shieldId(), "Shield");
-            if (playerShield.getCategory() != ArmorCategory.SHIELD) {
-                throw new InvalidCharacterException("You cannot equip armor as a shield.");
-            }
-        }
-
-        AbilityScores baseAbilityScores = abilityScoresMapper.toEntity(request.baseAbilityScores());
-
-        int backgroundBonusValidation = 0;
-        for (Ability a : request.backgroundAbilityBonuses().keySet()) {
-            if (!playerBackground.getAbilityOptions().contains(a)) {
-                throw new InvalidCharacterException("The ability: " + a + " is not a part of the provided background.");
-            }
-            backgroundBonusValidation += request.backgroundAbilityBonuses().get(a);
-        }
-        if (backgroundBonusValidation != 3)
-            throw new InvalidCharacterException("Total of provided ability bonuses is not correct: " + backgroundBonusValidation);
-
-        if (request.classSkills().size() != playerClass.getSkillChoiceCount())
-            throw new InvalidCharacterException("Number of selected class skills: " + request.classSkills().size() + " does not match the number of skills you can select: " + playerClass.getSkillChoiceCount());
-
-        for (Skill skill : request.classSkills()) {
-            if (!playerClass.getSkillOptions().contains(skill)) {
-                throw new InvalidCharacterException("The skill: " + skill.name() + " is not available in skill options of: " + playerClass.getName());
-            }
-            if (playerBackground.getSkills().contains(skill)) {
-                throw new InvalidCharacterException("The skill: " + skill.name() + " is already provided by background: " + playerBackground.getName());
-            }
-        }
-
-        if (playerBackground.getTool() != null && request.backgroundTool() != null) {
-            throw new InvalidCharacterException("Background " + playerBackground.getName() + " has a fixed tool proficiency and you cannot provide one.");
-        }
-        if (playerBackground.getToolCategory() != null && request.backgroundTool() == null) {
-            throw new InvalidCharacterException("Background " + playerBackground.getName() + " requires you to select an appropriate tool proficiency.");
-        }
-        if (playerBackground.getToolCategory() != null && request.backgroundTool().getToolCategory() != playerBackground.getToolCategory()) {
-            throw new InvalidCharacterException("You have to select a tool from: " + playerBackground.getToolCategory() + ", but you selected one from: " + request.backgroundTool().getToolCategory());
-        }
-
-        Set<Tool> classTools = request.classTools() == null ? Set.of() : request.classTools();
-        Set<ToolCategory> allowedCategories = playerClass.getToolChoiceCategories();
-        int requiredClassTools = allowedCategories.isEmpty() ? 0 : playerClass.getToolChoiceCount();
-
-        if (classTools.size() != requiredClassTools) {
-            throw new InvalidCharacterException(
-                    "Class " + playerClass.getName() + " requires " + requiredClassTools
-                            + " tool proficiency choice(s), but " + classTools.size() + " were provided.");
-        }
-        for (Tool tool : classTools) {
-            if (!allowedCategories.contains(tool.getToolCategory())) {
-                throw new InvalidCharacterException(
-                        "Tool " + tool + " is not in an allowed category for class " + playerClass.getName()
-                                + ". Allowed: " + allowedCategories);
-            }
-        }
-
-        List<String> carriedWeaponIds = request.carriedWeaponIds() == null ? List.of() : request.carriedWeaponIds();
-        Map<String, WeaponDef> weaponMap = weaponDefRepository.findAllById(carriedWeaponIds).stream()
-                .collect(Collectors.toMap(WeaponDef::getId, Function.identity()));
-        for (String id : carriedWeaponIds) {
-            if (!weaponMap.containsKey(id)) {
-                throw new InvalidCharacterException("Weapon with id: " + id + " does not exist.");
-            }
-        }
-
-        createdCharacter.setName(request.name());
-        createdCharacter.setLevel(request.level());
-        createdCharacter.setCharacterClass(playerClass);
-        createdCharacter.setSpecies(playerSpecies);
-        createdCharacter.setBackground(playerBackground);
-        createdCharacter.setArmor(playerArmor);
-        createdCharacter.setShield(playerShield);
-        createdCharacter.setBaseAbilityScores(baseAbilityScores);
-
-        for (Map.Entry<Ability, Integer> e : request.backgroundAbilityBonuses().entrySet()) {
-            createdCharacter.addAbilityScoreModifier(e.getKey(), e.getValue(), "BACKGROUND:" + playerBackground.getId());
-        }
-
-        for (Skill skill : playerBackground.getSkills()) {
-            createdCharacter.addSkillProficiencyGrant(skill, ProficiencyLevel.PROFICIENT, "BACKGROUND:" + playerBackground.getId());
-        }
-
-        for (Skill skill : request.classSkills()) {
-            createdCharacter.addSkillProficiencyGrant(skill, ProficiencyLevel.PROFICIENT, "CLASS:" + playerClass.getId());
-        }
-
-        createdCharacter.addToolProficiencyGrant(request.backgroundTool() == null ? playerBackground.getTool() : request.backgroundTool(), "BACKGROUND:" + playerBackground.getId());
-
-        for (Tool t : playerClass.getFixedToolProficiencies()) {
-            createdCharacter.addToolProficiencyGrant(t, "CLASS:" + playerClass.getId());
-        }
-
-        if (!classTools.isEmpty()) {
-            for (Tool t : classTools) {
-                createdCharacter.addToolProficiencyGrant(t, "CLASS:" + playerClass.getId());
-            }
-        }
-
-        for (ArmorCategory ac : playerClass.getArmorTraining()) {
-            createdCharacter.addArmorTrainingGrant(ac, "CLASS:" + playerClass.getId());
-        }
-
-        for (String id : carriedWeaponIds) {
-            createdCharacter.addCarriedWeapon(weaponMap.get(id));
-        }
-
-        Long savedCharacterId = playerCharacterRepository.save(createdCharacter).getId();
-
-        return getCharacterSheet(savedCharacterId);
+        return carriedWeapons;
     }
 
     @Override
@@ -255,11 +337,5 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         if (!removed) {
             throw new InvalidCharacterException("The weapon with id: " + carriedWeaponId + " does not exist.");
         }
-    }
-
-    private ArmorDef findArmor(String id, String label) {
-        return armorDefRepository.findById(id)
-                .orElseThrow(() -> new InvalidCharacterException(
-                        label + " with id: " + id + " does not exist."));
     }
 }

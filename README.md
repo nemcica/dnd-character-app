@@ -1,4 +1,5 @@
 # D&D 2024 Character Manager API
+
 ![CI](https://github.com/nemcica/dnd-character-app/actions/workflows/ci.yml/badge.svg)
 
 A REST API for creating and viewing Dungeons & Dragons (2024 rules) characters.
@@ -65,10 +66,14 @@ mvn verify
     "CON": 1
   },
   "armorId": "chain-mail",
-  "classSkills": ["PERCEPTION", "ACROBATICS"],
+  "classSkills": [
+    "PERCEPTION",
+    "ACROBATICS"
+  ],
   "backgroundTool": "DICE"
 }
 ```
+
 </details>
 
 <details>
@@ -181,6 +186,7 @@ mvn verify
   ]
 }
 ```
+
 </details>
 
 Errors use the standard `ProblemDetail` format. Invalid input returns `400` with
@@ -249,7 +255,7 @@ Features, spells and subclasses come back later, one slice at a time.
 **Store choices, compute everything else.** The database holds only what the player decided:
 base ability scores, class, background, armor, and the bonus and skill rows that came from
 those choices. Modifiers, skills, etc. are calculated on every read, so a stored
-total can never disagree with its sources. 
+total can never disagree with its sources.
 
 **A calculator with no framework in it.** The formulas are static functions in `calc` that
 take a plain `CharacterInput` record and return numbers. The `calculator` package converts a
@@ -259,8 +265,8 @@ possible bugs, testable without Spring or database.
 **Rules in the database.** Classes, species, backgrounds and armor
 are rows with stable slug ids.
 
-**Separate grants.** Ability bonuses and skill proficiencies are stored in separate tables. 
-A single "grant" table would look neater, but the two behave differently: bonuses add up and 
+**Separate grants.** Ability bonuses and skill proficiencies are stored in separate tables.
+A single "grant" table would look neater, but the two behave differently: bonuses add up and
 are capped at 20, while proficiencies take the highest level and never stack.
 
 **Validation in two places.** Bean Validation checks the shape of a request (ranges, blanks,

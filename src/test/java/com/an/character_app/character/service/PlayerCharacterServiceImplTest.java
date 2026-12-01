@@ -320,7 +320,7 @@ class PlayerCharacterServiceImplTest {
     void rejectsInvalidClassSkill() {
         stubLookupsWithClassSkillOptions(2, Skill.ACROBATICS, Skill.ATHLETICS, Skill.ANIMAL_HANDLING);
 
-        assertThatThrownBy(()-> service.createCharacter(requestWithClassSkills(Set.of(Skill.ARCANA, Skill.ACROBATICS))))
+        assertThatThrownBy(() -> service.createCharacter(requestWithClassSkills(Set.of(Skill.ARCANA, Skill.ACROBATICS))))
                 .isInstanceOf(InvalidCharacterException.class)
                 .hasMessageContaining("ARCANA");
     }
@@ -328,7 +328,7 @@ class PlayerCharacterServiceImplTest {
     @Test
     void rejectsOverlappingClassBackgroundSkills() {
         stubLookupsWithClassSkillOptions(2, Skill.ATHLETICS, Skill.PERCEPTION, Skill.ACROBATICS);
-        assertThatThrownBy(()->service.createCharacter(requestWithClassSkills(Set.of(Skill.ATHLETICS, Skill.ACROBATICS))))
+        assertThatThrownBy(() -> service.createCharacter(requestWithClassSkills(Set.of(Skill.ATHLETICS, Skill.ACROBATICS))))
                 .isInstanceOf(InvalidCharacterException.class)
                 .hasMessageContaining("ATHLETICS");
     }

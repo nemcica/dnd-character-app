@@ -12,6 +12,14 @@ public record ArmorFacts(
         int shieldBonus
 ) {
     public static ArmorFacts none() {
-        return new ArmorFacts(null, null, null, null, false, false, 0);
+        return new ArmorFacts(
+                null,
+                null,
+                null,
+                null,
+                false,
+                false,
+                0
+        );
     }
 }
