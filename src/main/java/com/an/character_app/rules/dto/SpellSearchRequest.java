@@ -1,6 +1,6 @@
 package com.an.character_app.rules.dto;
 
-import com.an.character_app.rules.model.SpellSchool;
+import com.an.character_app.rules.model.spell.SpellSchool;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 

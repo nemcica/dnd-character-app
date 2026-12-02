@@ -1,6 +1,6 @@
 package com.an.character_app.character.model;
 
-import com.an.character_app.rules.model.WeaponDef;
+import com.an.character_app.rules.model.weapon.WeaponDef;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

@@ -1,6 +1,6 @@
 package com.an.character_app.rules.dto;
 
-import com.an.character_app.rules.model.ArmorCategory;
+import com.an.character_app.rules.model.armor.ArmorCategory;
 
 public record ArmorResponse(
         String id,

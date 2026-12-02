@@ -1,7 +1,7 @@
 package com.an.character_app.character.model;
 
-import com.an.character_app.rules.model.ProficiencyLevel;
-import com.an.character_app.rules.model.Skill;
+import com.an.character_app.rules.model.skill.ProficiencyLevel;
+import com.an.character_app.rules.model.skill.Skill;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

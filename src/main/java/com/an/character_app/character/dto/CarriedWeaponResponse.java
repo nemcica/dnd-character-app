@@ -1,8 +1,8 @@
 package com.an.character_app.character.dto;
 
 import com.an.character_app.rules.model.DamageType;
-import com.an.character_app.rules.model.WeaponMastery;
-import com.an.character_app.rules.model.WeaponProperty;
+import com.an.character_app.rules.model.weapon.WeaponMastery;
+import com.an.character_app.rules.model.weapon.WeaponProperty;
 
 import java.util.Set;
 

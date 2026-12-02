@@ -2,8 +2,8 @@ package com.an.character_app.character.dto;
 
 import com.an.character_app.calc.CalculatedStats;
 import com.an.character_app.calc.WeaponTrainingRuleFacts;
-import com.an.character_app.rules.model.ArmorCategory;
-import com.an.character_app.rules.model.Tool;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.tool.Tool;
 
 import java.util.List;
 import java.util.Set;

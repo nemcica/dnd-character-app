@@ -1,5 +1,6 @@
-package com.an.character_app.rules.model;
+package com.an.character_app.rules.model.skill;
 
+import com.an.character_app.rules.model.Ability;
 import lombok.Getter;
 
 @Getter

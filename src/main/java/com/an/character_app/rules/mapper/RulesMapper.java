@@ -2,6 +2,11 @@ package com.an.character_app.rules.mapper;
 
 import com.an.character_app.rules.dto.*;
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorDef;
+import com.an.character_app.rules.model.species.SpeciesDef;
+import com.an.character_app.rules.model.spell.SpellDef;
+import com.an.character_app.rules.model.weapon.WeaponDef;
+import com.an.character_app.rules.model.weapon.WeaponTrainingRule;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

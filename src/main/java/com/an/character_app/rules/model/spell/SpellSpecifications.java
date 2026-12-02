@@ -1,4 +1,4 @@
-package com.an.character_app.rules.model;
+package com.an.character_app.rules.model.spell;
 
 import com.an.character_app.rules.dto.SpellSearchRequest;
 import jakarta.persistence.criteria.Join;

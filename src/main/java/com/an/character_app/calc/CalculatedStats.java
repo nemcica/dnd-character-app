@@ -1,7 +1,7 @@
 package com.an.character_app.calc;
 
 import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.Skill;
+import com.an.character_app.rules.model.skill.Skill;
 
 import java.util.Map;
 import java.util.Set;

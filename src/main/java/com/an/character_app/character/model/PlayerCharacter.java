@@ -1,6 +1,13 @@
 package com.an.character_app.character.model;
 
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.armor.ArmorDef;
+import com.an.character_app.rules.model.skill.ProficiencyLevel;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.species.SpeciesDef;
+import com.an.character_app.rules.model.tool.Tool;
+import com.an.character_app.rules.model.weapon.WeaponDef;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

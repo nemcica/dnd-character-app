@@ -1,6 +1,6 @@
 package com.an.character_app.character.model;
 
-import com.an.character_app.rules.model.Tool;
+import com.an.character_app.rules.model.tool.Tool;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

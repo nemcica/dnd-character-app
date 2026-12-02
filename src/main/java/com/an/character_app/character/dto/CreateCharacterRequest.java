@@ -1,8 +1,8 @@
 package com.an.character_app.character.dto;
 
 import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.Skill;
-import com.an.character_app.rules.model.Tool;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.tool.Tool;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 

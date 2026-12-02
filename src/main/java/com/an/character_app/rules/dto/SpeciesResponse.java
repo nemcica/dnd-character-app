@@ -1,6 +1,6 @@
 package com.an.character_app.rules.dto;
 
-import com.an.character_app.rules.model.CreatureSize;
+import com.an.character_app.rules.model.species.CreatureSize;
 
 import java.util.Set;
 
