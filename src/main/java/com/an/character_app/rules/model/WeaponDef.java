@@ -15,7 +15,7 @@ public class WeaponDef {
     @Id
     private String id;
 
-    private String  name;
+    private String name;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "category")

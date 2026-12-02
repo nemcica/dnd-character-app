@@ -11,6 +11,7 @@ import java.util.Set;
 @Getter
 @NoArgsConstructor
 public class BackgroundDef {
+
     @Id
     private String id;
 
