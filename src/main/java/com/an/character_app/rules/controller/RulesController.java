@@ -78,7 +78,7 @@ public class RulesController {
 
     @Operation(summary = "Get a paged list of spells (with filtering and sorting).")
     @GetMapping("/spells")
-    public PagedModel<SpellSummary> searchSpells(SpellSearchRequest request, @ParameterObject @PageableDefault(size = 20, sort = {"spellLevel", "name"})Pageable pageable) {
+    public PagedModel<SpellSummary> searchSpells(@ParameterObject SpellSearchRequest request, @ParameterObject @PageableDefault(size = 20, sort = {"spellLevel", "name"})Pageable pageable) {
         return new PagedModel<>(rulesService.searchSpells(request, pageable));
     }
 

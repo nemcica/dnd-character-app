@@ -14,8 +14,8 @@ public record SpellSearchRequest(
         Integer maxSpellLevel,
         Set<SpellSchool> spellSchools,
         String castingTime,
-        String range,
-        Set<String> classIds,
+        String spellRange,
+        Set<String> classes,
         String source
 ) {
 }
