@@ -2,6 +2,11 @@ package com.an.character_app.character.repository;
 
 import com.an.character_app.character.model.*;
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.skill.ProficiencyLevel;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.tool.Tool;
+import com.an.character_app.rules.model.weapon.WeaponDef;
 import com.an.character_app.rules.repository.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;

@@ -9,6 +9,12 @@ import com.an.character_app.character.dto.CreateCharacterRequest;
 import com.an.character_app.character.service.PlayerCharacterService;
 import com.an.character_app.exception.InvalidCharacterException;
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.tool.Tool;
+import com.an.character_app.rules.model.weapon.WeaponCategory;
+import com.an.character_app.rules.model.weapon.WeaponMastery;
+import com.an.character_app.rules.model.weapon.WeaponProperty;
 import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -181,7 +187,7 @@ class PlayerCharacterControllerTest {
                 Set.of(ArmorCategory.LIGHT),
                 List.of(new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE)),
                 List.of(new CarriedWeaponResponse(2L, "Dagger", 7, "1d4", 3, DamageType.PIERCING,
-                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK)));
+                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK, WeaponMastery.NICK.getDescription())));
     }
 
     private static Stream<Arguments> exceptionMappings() {

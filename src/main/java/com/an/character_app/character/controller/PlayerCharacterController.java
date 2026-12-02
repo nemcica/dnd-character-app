@@ -1,6 +1,5 @@
 package com.an.character_app.character.controller;
 
-import com.an.character_app.character.dto.CarriedWeaponResponse;
 import com.an.character_app.character.dto.CharacterSheetResponse;
 import com.an.character_app.character.dto.CharacterSummary;
 import com.an.character_app.character.dto.CreateCharacterRequest;
@@ -28,13 +27,6 @@ import java.net.URI;
 public class PlayerCharacterController {
 
     private final PlayerCharacterService playerCharacterService;
-
-    @Operation(summary = "Get a character sheet with calculated stats")
-    @GetMapping("/{id}")
-    public ResponseEntity<CharacterSheetResponse> getCharacterById(@PathVariable Long id) {
-        CharacterSheetResponse characterSheet = playerCharacterService.getCharacterSheet(id);
-        return ResponseEntity.ok(characterSheet);
-    }
 
     @Operation(summary = "Create a character")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -68,6 +60,13 @@ public class PlayerCharacterController {
         return new PagedModel<>(playerCharacterService.getCharacters(pageable));
     }
 
+    @Operation(summary = "Get a character sheet with calculated stats")
+    @GetMapping("/{id}")
+    public ResponseEntity<CharacterSheetResponse> getCharacterById(@PathVariable Long id) {
+        CharacterSheetResponse characterSheet = playerCharacterService.getCharacterSheet(id);
+        return ResponseEntity.ok(characterSheet);
+    }
+
     @Operation(summary = "Delete a character.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCharacter(@PathVariable Long id) {
@@ -88,6 +87,4 @@ public class PlayerCharacterController {
         playerCharacterService.deleteCarriedWeapon(id, weaponId);
         return ResponseEntity.noContent().build();
     }
-
-
 }

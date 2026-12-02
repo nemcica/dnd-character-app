@@ -5,6 +5,13 @@ import com.an.character_app.character.model.ArmorTrainingGrant;
 import com.an.character_app.character.model.PlayerCharacter;
 import com.an.character_app.character.model.SkillProficiencyGrant;
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.armor.ArmorDef;
+import com.an.character_app.rules.model.skill.ProficiencyLevel;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.weapon.WeaponDef;
+import com.an.character_app.rules.model.weapon.WeaponProperty;
+import com.an.character_app.rules.model.weapon.WeaponTrainingRule;
 
 import java.util.*;
 import java.util.stream.Collectors;

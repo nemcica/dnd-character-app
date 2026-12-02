@@ -1,6 +1,10 @@
 package com.an.character_app.rules.dto;
 
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.tool.Tool;
+import com.an.character_app.rules.model.tool.ToolCategory;
 
 import java.util.Set;
 

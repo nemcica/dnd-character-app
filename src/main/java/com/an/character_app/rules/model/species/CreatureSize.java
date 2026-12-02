@@ -1,4 +1,4 @@
-package com.an.character_app.rules.model;
+package com.an.character_app.rules.model.species;
 
 public enum CreatureSize {
     SMALL,

@@ -11,6 +11,15 @@ import com.an.character_app.character.repository.PlayerCharacterRepository;
 import com.an.character_app.exception.InvalidCharacterException;
 import com.an.character_app.character.mapper.AbilityScoresMapper;
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.armor.ArmorDef;
+import com.an.character_app.rules.model.skill.ProficiencyLevel;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.species.SpeciesDef;
+import com.an.character_app.rules.model.tool.Tool;
+import com.an.character_app.rules.model.tool.ToolCategory;
+import com.an.character_app.rules.model.weapon.WeaponDef;
+import com.an.character_app.rules.model.weapon.WeaponProperty;
 import com.an.character_app.rules.repository.*;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -295,7 +304,8 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                     weaponModifiers.damageModifier(),
                     cw.getWeapon().getDamageType(), cw.getWeapon().getWeaponRange(),
                     cw.getWeapon().getVersatileDamageDice(), properties,
-                    cw.getWeapon().getWeaponMastery()
+                    cw.getWeapon().getWeaponMastery(),
+                    cw.getWeapon().getWeaponMastery().getDescription()
             ));
         }
         return carriedWeapons;

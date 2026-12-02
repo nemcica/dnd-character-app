@@ -1,6 +1,6 @@
 package com.an.character_app.character.model;
 
-import com.an.character_app.rules.model.ArmorCategory;
+import com.an.character_app.rules.model.armor.ArmorCategory;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

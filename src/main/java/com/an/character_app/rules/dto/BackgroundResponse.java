@@ -1,9 +1,9 @@
 package com.an.character_app.rules.dto;
 
 import com.an.character_app.rules.model.Ability;
-import com.an.character_app.rules.model.Skill;
-import com.an.character_app.rules.model.Tool;
-import com.an.character_app.rules.model.ToolCategory;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.tool.Tool;
+import com.an.character_app.rules.model.tool.ToolCategory;
 
 import java.util.Set;
 

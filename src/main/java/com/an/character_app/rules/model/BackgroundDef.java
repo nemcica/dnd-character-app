@@ -1,5 +1,8 @@
 package com.an.character_app.rules.model;
 
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.tool.Tool;
+import com.an.character_app.rules.model.tool.ToolCategory;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

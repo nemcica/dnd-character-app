@@ -1,6 +1,11 @@
 package com.an.character_app.calc;
 
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.skill.ProficiencyLevel;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.weapon.MeleeOrRanged;
+import com.an.character_app.rules.model.weapon.WeaponProperty;
 
 import java.util.*;
 

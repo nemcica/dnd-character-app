@@ -1,6 +1,6 @@
 package com.an.character_app.calc;
 
-import com.an.character_app.rules.model.ArmorCategory;
+import com.an.character_app.rules.model.armor.ArmorCategory;
 
 public record ArmorFacts(
         ArmorCategory category,

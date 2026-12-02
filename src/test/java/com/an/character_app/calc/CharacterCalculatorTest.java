@@ -1,6 +1,12 @@
 package com.an.character_app.calc;
 
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.armor.ArmorCategory;
+import com.an.character_app.rules.model.skill.ProficiencyLevel;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.weapon.MeleeOrRanged;
+import com.an.character_app.rules.model.weapon.WeaponCategory;
+import com.an.character_app.rules.model.weapon.WeaponProperty;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;

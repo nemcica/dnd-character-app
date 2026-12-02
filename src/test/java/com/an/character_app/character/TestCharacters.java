@@ -3,6 +3,8 @@ package com.an.character_app.character;
 import com.an.character_app.character.model.AbilityScores;
 import com.an.character_app.character.model.PlayerCharacter;
 import com.an.character_app.rules.model.*;
+import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.species.SpeciesDef;
 
 import java.util.Set;
 
