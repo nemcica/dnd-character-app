@@ -15,6 +15,7 @@ public record WeaponResponse(
         String versatileDamageDice,
         String weaponRange,
         WeaponMastery weaponMastery,
+        String masteryDescription,
         String source
 ) {
 }

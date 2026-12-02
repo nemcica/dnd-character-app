@@ -16,6 +16,7 @@ public record CarriedWeaponResponse(
         String range,
         String versatileDamage,
         Set<WeaponProperty> properties,
-        WeaponMastery mastery
+        WeaponMastery mastery,
+        String masteryDescription
 ) {
 }

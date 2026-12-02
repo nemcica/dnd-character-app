@@ -295,7 +295,8 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                     weaponModifiers.damageModifier(),
                     cw.getWeapon().getDamageType(), cw.getWeapon().getWeaponRange(),
                     cw.getWeapon().getVersatileDamageDice(), properties,
-                    cw.getWeapon().getWeaponMastery()
+                    cw.getWeapon().getWeaponMastery(),
+                    cw.getWeapon().getWeaponMastery().getDescription()
             ));
         }
         return carriedWeapons;
