@@ -4,6 +4,7 @@ import com.an.character_app.rules.dto.*;
 import com.an.character_app.rules.service.RulesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -78,7 +79,7 @@ public class RulesController {
 
     @Operation(summary = "Get a paged list of spells (with filtering and sorting).")
     @GetMapping("/spells")
-    public PagedModel<SpellSummary> searchSpells(@ParameterObject SpellSearchRequest request, @ParameterObject @PageableDefault(size = 20, sort = {"spellLevel", "name"})Pageable pageable) {
+    public PagedModel<SpellSummary> searchSpells(@Valid @ParameterObject SpellSearchRequest request, @ParameterObject @PageableDefault(size = 20, sort = {"spellLevel", "name"})Pageable pageable) {
         return new PagedModel<>(rulesService.searchSpells(request, pageable));
     }
 
