@@ -64,4 +64,7 @@ public class ClassDef {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "class_def_weapon_training", joinColumns = @JoinColumn(name = "class_def_id"))
     private Set<WeaponTrainingRule> weaponTraining;
+
+    @Enumerated(EnumType.STRING)
+    private Ability spellCastingAbility;
 }

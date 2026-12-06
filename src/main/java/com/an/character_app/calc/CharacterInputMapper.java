@@ -34,6 +34,8 @@ public class CharacterInputMapper {
 
         List<WeaponFacts> carriedWeapons = mapCarriedWeapons(playerCharacter);
 
+        Ability spellCastingAbility = playerCharacter.getCharacterClass().getSpellCastingAbility();
+
         return new CharacterInput(
                 playerCharacter.getLevel(),
                 playerCharacter.getCharacterClass().getHitDie(),
@@ -44,7 +46,8 @@ public class CharacterInputMapper {
                 armorFacts,
                 armorTraining,
                 weaponTraining,
-                carriedWeapons
+                carriedWeapons,
+                spellCastingAbility
         );
     }
 

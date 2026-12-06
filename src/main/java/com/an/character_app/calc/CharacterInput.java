@@ -19,6 +19,7 @@ public record CharacterInput(
         ArmorFacts armor,
         Set<ArmorCategory> armorTraining,
         Set<WeaponTrainingRuleFacts> weaponTraining,
-        List<WeaponFacts> carriedWeapons
+        List<WeaponFacts> carriedWeapons,
+        Ability spellCastingAbility
 ) {
 }

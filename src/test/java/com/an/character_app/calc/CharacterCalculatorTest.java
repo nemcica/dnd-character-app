@@ -242,7 +242,7 @@ class CharacterCalculatorTest {
                 Set.of(Ability.STR, Ability.CON),
                 new ArmorFacts(ArmorCategory.HEAVY, 16, 0, 13, true, true, 2),
                 Set.of(ArmorCategory.LIGHT, ArmorCategory.MEDIUM, ArmorCategory.HEAVY, ArmorCategory.SHIELD),
-                Set.of(), List.of());
+                Set.of(), List.of(), null);
 
         CalculatedStats stats = calculate(characterInput);
 
@@ -274,7 +274,7 @@ class CharacterCalculatorTest {
                 Map.of(),
                 Set.of(),
                 ArmorFacts.none(),
-                Set.of(), Set.of(), List.of());
+                Set.of(), Set.of(), List.of(), null);
 
         CalculatedStats stats = calculate(input);
 
@@ -336,6 +336,30 @@ class CharacterCalculatorTest {
         assertThat(stats.carriedWeaponModifiers().get(20L)).isEqualTo(new WeaponModifiers(2, 2));
     }
 
+    @Test
+    void noSpellCastingAbilityReturnsNull() {
+        CalculatedStats stats = calculate(inputWithSpellCastingAbility(5, 12, 18, null));
+
+        assertThat(stats.spellCastingModifiers()).isEqualTo(null);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "4, 10, 8, INT, 1, 9",
+            "1, 14, 10, WIS, 4, 12",
+            "5, 10, 16, INT, 6, 14",
+            "9, 8, 8, WIS, 3, 11",
+            "17, 20, 10, WIS, 11, 19",
+            "20, 10, 20, INT, 11, 19",
+            "13, 10, 15, INT, 7, 15"
+    })
+    void spellCastingModifiersAreCalculatedCorrectly(int level, int intScore, int wisScore, Ability spellAbility, int expectedSpellAttack, int expectedSpellSave) {
+        CalculatedStats stats = calculate(inputWithSpellCastingAbility(level, wisScore, intScore, spellAbility));
+
+        assertThat(stats.spellCastingModifiers().spellAttackBonus()).isEqualTo(expectedSpellAttack);
+        assertThat(stats.spellCastingModifiers().spellSaveDc()).isEqualTo(expectedSpellSave);
+    }
+
     // Helpers
 
     private static ArmorFacts armor(ArmorCategory category, Integer minStrRequired,
@@ -381,12 +405,24 @@ class CharacterCalculatorTest {
     private static CharacterInput input(ArmorFacts armor, Set<ArmorCategory> training, int str, int dex,
                                         Map<Ability, Integer> bonuses) {
         return new CharacterInput(1, 8, scores(str, dex), bonuses, Map.of(), Set.of(),
-                armor, training, Set.of(), List.of());
+                armor, training, Set.of(), List.of(), null);
     }
 
     private static CharacterInput inputWithWeapons(int str, int dex, Set<WeaponTrainingRuleFacts> rules,
                                                    List<WeaponFacts> weapons) {
         return new CharacterInput(5, 10, scores(str, dex), Map.of(), Map.of(), Set.of(),
-                ArmorFacts.none(), Set.of(), rules, weapons);
+                ArmorFacts.none(), Set.of(), rules, weapons, null);
+    }
+
+    private static CharacterInput inputWithSpellCastingAbility(int level, int intScore, int wisScore, Ability spellCastingAbility) {
+        Map<Ability, Integer> abilities = new EnumMap<>(Ability.class);
+        for (Ability a : Ability.values()) {
+            abilities.put(a, 10);
+        }
+        abilities.put(Ability.INT, intScore);
+        abilities.put(Ability.WIS, wisScore);
+
+        return new CharacterInput(level, 8, abilities, Map.of(), Map.of(), Set.of(),
+                ArmorFacts.none(), Set.of(), Set.of(), List.of(), spellCastingAbility);
     }
 }

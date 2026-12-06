@@ -19,6 +19,7 @@ public record ClassResponse(
         Integer toolChoiceCount,
         Set<ToolCategory> toolChoiceCategories,
         Set<ArmorCategory> armorTraining,
-        Set<WeaponTrainingResponse> weaponTraining
+        Set<WeaponTrainingResponse> weaponTraining,
+        Ability spellCastingAbility
 ) {
 }

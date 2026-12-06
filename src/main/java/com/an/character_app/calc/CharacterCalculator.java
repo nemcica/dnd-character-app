@@ -46,6 +46,8 @@ public final class CharacterCalculator {
 
         Map<Long, WeaponModifiers> carriedWeaponModifiers = calculateCarriedWeaponModifiers(characterInput, abilities, proficiencyBonus);
 
+        SpellCastingModifiers spellCastingModifiers = (characterInput.spellCastingAbility() != null) ? calculateSpellCastingModifiers(abilities.get(characterInput.spellCastingAbility()).modifier(), proficiencyBonus) : null;
+
         return new CalculatedStats(
                 proficiencyBonus,
                 abilities,
@@ -58,8 +60,9 @@ public final class CharacterCalculator {
                 passiveInsight,
                 passiveInvestigation,
                 armorWarnings,
-                carriedWeaponModifiers
-        );
+                carriedWeaponModifiers,
+                spellCastingModifiers
+                );
     }
 
     private static Map<Ability, AbilityBreakdown> calculateAbilities(CharacterInput characterInput) {
@@ -101,6 +104,12 @@ public final class CharacterCalculator {
             carriedWeaponModifiers.put(w.carriedWeaponId(), new WeaponModifiers(hitModifier, damageModifier));
         }
         return carriedWeaponModifiers;
+    }
+
+    private static SpellCastingModifiers calculateSpellCastingModifiers(int spellCastingAbilityMod, int proficiencyMod) {
+        int spellAttack = spellAttackBonus(spellCastingAbilityMod, proficiencyMod);
+        int spellSave = spellSaveDc(spellCastingAbilityMod, proficiencyMod);
+        return new SpellCastingModifiers(spellAttack, spellSave);
     }
 
     public static int proficiencyBonus(int level) {
@@ -210,5 +219,13 @@ public final class CharacterCalculator {
         } else {
             return strMod;
         }
+    }
+
+    public static int spellAttackBonus(int spellCastingAbilityModifier, int proficiencyModifier) {
+        return spellCastingAbilityModifier + proficiencyModifier;
+    }
+
+    public static int spellSaveDc(int spellCastingAbilityModifier, int proficiencyModifier) {
+        return 8 + spellCastingAbilityModifier + proficiencyModifier;
     }
 }

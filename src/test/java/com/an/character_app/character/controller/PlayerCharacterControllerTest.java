@@ -178,7 +178,7 @@ class PlayerCharacterControllerTest {
                 Map.of(Ability.STR, 6),
                 44, 16, 2, 10, 10, 10,
                 Set.of(ArmorWarning.STEALTH_DISADVANTAGE),
-                Map.of(2L, new WeaponModifiers(7, 3)));
+                Map.of(2L, new WeaponModifiers(7, 3)), null);
 
         return new CharacterSheetResponse(
                 1L, "Tom", 5, "Human", "Fighter", "Soldier",
