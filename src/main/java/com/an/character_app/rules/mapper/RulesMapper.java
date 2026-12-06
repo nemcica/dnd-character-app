@@ -12,6 +12,7 @@ import org.mapstruct.Mapping;
 
 @Mapper(componentModel = "spring")
 public interface RulesMapper {
+    @Mapping(target = "spellSlotTable", expression = "java(com.an.character_app.rules.model.spell.SpellSlotTables.getSpellSlotTable(classDef.getSpellCasterType()))")
     ClassResponse toResponse(ClassDef classDef);
     ClassSummary toSummary(ClassDef classDef);
 

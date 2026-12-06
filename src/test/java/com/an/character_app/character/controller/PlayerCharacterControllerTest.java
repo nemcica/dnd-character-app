@@ -187,7 +187,7 @@ class PlayerCharacterControllerTest {
                 Set.of(ArmorCategory.LIGHT),
                 List.of(new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE)),
                 List.of(new CarriedWeaponResponse(2L, "Dagger", 7, "1d4", 3, DamageType.PIERCING,
-                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK, WeaponMastery.NICK.getDescription())));
+                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK, WeaponMastery.NICK.getDescription())), List.of());
     }
 
     private static Stream<Arguments> exceptionMappings() {

@@ -16,6 +16,7 @@ import com.an.character_app.rules.model.armor.ArmorDef;
 import com.an.character_app.rules.model.skill.ProficiencyLevel;
 import com.an.character_app.rules.model.skill.Skill;
 import com.an.character_app.rules.model.species.SpeciesDef;
+import com.an.character_app.rules.model.spell.SpellSlotTables;
 import com.an.character_app.rules.model.tool.Tool;
 import com.an.character_app.rules.model.tool.ToolCategory;
 import com.an.character_app.rules.model.weapon.WeaponDef;
@@ -254,6 +255,7 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         Set<ArmorCategory> armorTraining = collectArmorTraining(foundCharacter);
         List<WeaponTrainingRuleFacts> weaponTraining = CharacterInputMapper.toWeaponTrainingFacts(foundCharacter.getCharacterClass().getWeaponTraining());
         List<CarriedWeaponResponse> carriedWeapons = collectCarriedWeapons(foundCharacter, stats);
+        List<Integer> spellSlots = SpellSlotTables.getSlotsPerLevel(foundCharacter.getCharacterClass().getSpellCasterType(), foundCharacter.getLevel());
 
         return new CharacterSheetResponse(
                 foundCharacter.getId(),
@@ -266,7 +268,8 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                 toolProficiencies,
                 armorTraining,
                 weaponTraining,
-                carriedWeapons
+                carriedWeapons,
+                spellSlots
         );
     }
 

@@ -2,6 +2,7 @@ package com.an.character_app.rules.model;
 
 import com.an.character_app.rules.model.armor.ArmorCategory;
 import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.spell.SpellCasterType;
 import com.an.character_app.rules.model.tool.Tool;
 import com.an.character_app.rules.model.tool.ToolCategory;
 import com.an.character_app.rules.model.weapon.WeaponTrainingRule;
@@ -67,4 +68,7 @@ public class ClassDef {
 
     @Enumerated(EnumType.STRING)
     private Ability spellCastingAbility;
+
+    @Enumerated(EnumType.STRING)
+    private SpellCasterType spellCasterType;
 }

@@ -16,6 +16,7 @@ import com.an.character_app.rules.model.armor.ArmorDef;
 import com.an.character_app.rules.model.skill.ProficiencyLevel;
 import com.an.character_app.rules.model.skill.Skill;
 import com.an.character_app.rules.model.species.SpeciesDef;
+import com.an.character_app.rules.model.spell.SpellCasterType;
 import com.an.character_app.rules.model.tool.Tool;
 import com.an.character_app.rules.model.tool.ToolCategory;
 import com.an.character_app.rules.model.weapon.*;
@@ -85,6 +86,7 @@ class PlayerCharacterServiceImplTest {
         lenient().when(fighter.getSkillChoiceCount()).thenReturn(2);
         lenient().when(fighter.getSkillOptions())
                 .thenReturn(Set.of(Skill.ACROBATICS, Skill.ATHLETICS, Skill.PERCEPTION));
+        lenient().when(fighter.getSpellCasterType()).thenReturn(SpellCasterType.NONE);
 
         human = mock(SpeciesDef.class);
         lenient().when(human.getName()).thenReturn("Human");
@@ -317,6 +319,7 @@ class PlayerCharacterServiceImplTest {
         pc.addArmorTrainingGrant(ArmorCategory.LIGHT, "CLASS:rogue");
         pc.addArmorTrainingGrant(ArmorCategory.SHIELD, "FEAT:test");
         when(playerCharacterRepository.findById(1L)).thenReturn(Optional.of(pc));
+        when(pc.getCharacterClass().getSpellCasterType()).thenReturn(SpellCasterType.NONE);
 
         CharacterSheetResponse sheet = service.getCharacterSheet(1L);
 
@@ -335,6 +338,7 @@ class PlayerCharacterServiceImplTest {
         WeaponTrainingRule simpleTraining = mock(WeaponTrainingRule.class);
         lenient().when(simpleTraining.getCategory()).thenReturn(WeaponCategory.SIMPLE);
         lenient().when(pc.getCharacterClass().getWeaponTraining()).thenReturn(Set.of(simpleTraining));
+        lenient().when(pc.getCharacterClass().getSpellCasterType()).thenReturn(SpellCasterType.NONE);
 
         WeaponDef dagger = weaponDef("dagger", "Dagger", WeaponCategory.SIMPLE);
         WeaponDef longsword = weaponDef("longsword", "Longsword", WeaponCategory.MARTIAL);
