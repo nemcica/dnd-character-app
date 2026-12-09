@@ -2,6 +2,7 @@ package com.an.character_app.character.dto;
 
 import com.an.character_app.calc.CalculatedStats;
 import com.an.character_app.calc.WeaponTrainingRuleFacts;
+import com.an.character_app.rules.dto.SpellResponse;
 import com.an.character_app.rules.model.armor.ArmorCategory;
 import com.an.character_app.rules.model.tool.Tool;
 
@@ -20,6 +21,8 @@ public record CharacterSheetResponse(
         Set<ArmorCategory> armorTraining,
         List<WeaponTrainingRuleFacts> weaponTraining,
         List<CarriedWeaponResponse> carriedWeapons,
-        List<Integer> spellSlots
+        List<Integer> spellSlots,
+        List<SpellResponse> preparedCantrips,
+        List<SpellResponse> preparedSpells
 ) {
 }

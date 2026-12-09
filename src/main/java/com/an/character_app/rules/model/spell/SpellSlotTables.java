@@ -74,6 +74,8 @@ public final class SpellSlotTables {
             Map.entry(20, List.of(0, 0, 0, 0, 4, 0, 0, 0, 0))
     );
 
+    private SpellSlotTables() {}
+
     public static List<Integer> getSlotsPerLevel(SpellCasterType type, int level) {
         if (level < 1 || level > 20) {
             return List.of();
@@ -95,6 +97,4 @@ public final class SpellSlotTables {
             case NONE -> Map.of();
         };
     }
-
-
 }

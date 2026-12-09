@@ -23,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -219,6 +220,8 @@ public class CharacterApiIntegrationTest {
         c.put("shieldId", "shield");
         c.put("classSkills", List.of("ANIMAL_HANDLING", "PERCEPTION"));
         c.put("backgroundTool", "DICE");
+        c.put("cantrips", Set.of());
+        c.put("spells", Set.of());
         return c;
     }
 
@@ -233,6 +236,8 @@ public class CharacterApiIntegrationTest {
         c.put("backgroundId", "acolyte");
         c.put("backgroundAbilityBonuses", Map.of("INT", 2, "WIS", 1));
         c.put("classSkills", List.of("ARCANA", "HISTORY"));
+        c.put("cantrips", Set.of("mage-hand", "toll-the-dead"));
+        c.put("spells", Set.of("shield", "hold-person"));
         return c;
     }
 
@@ -247,6 +252,8 @@ public class CharacterApiIntegrationTest {
         c.put("backgroundId", "criminal");
         c.put("backgroundAbilityBonuses", Map.of("DEX", 2, "CON", 1));
         c.put("classSkills", List.of("ACROBATICS", "ATHLETICS", "DECEPTION", "INSIGHT"));
+        c.put("cantrips", Set.of());
+        c.put("spells", Set.of());
         return c;
     }
 }

@@ -6,6 +6,7 @@ import com.an.character_app.rules.model.armor.ArmorDef;
 import com.an.character_app.rules.model.skill.ProficiencyLevel;
 import com.an.character_app.rules.model.skill.Skill;
 import com.an.character_app.rules.model.species.SpeciesDef;
+import com.an.character_app.rules.model.spell.SpellDef;
 import com.an.character_app.rules.model.tool.Tool;
 import com.an.character_app.rules.model.weapon.WeaponDef;
 import jakarta.persistence.*;
@@ -15,7 +16,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "player_character")
@@ -68,6 +71,13 @@ public class PlayerCharacter {
     @OneToMany(mappedBy = "playerCharacter", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CarriedWeapon> carriedWeapons = new ArrayList<>();
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "character_prepared_spells_and_cantrips",
+            joinColumns = @JoinColumn(name = "player_character_id"),
+            inverseJoinColumns = @JoinColumn(name = "spell_def_id"))
+    private Set<SpellDef> preparedSpellsAndCantrips = new HashSet<>();
+
     public void addAbilityScoreModifier(Ability ability, int amount, String source) {
         abilityScoreModifiers.add(new AbilityScoreModifier(this, ability, amount, source));
     }
@@ -86,5 +96,9 @@ public class PlayerCharacter {
 
     public void addCarriedWeapon(WeaponDef weapon) {
         carriedWeapons.add(new CarriedWeapon(this, weapon));
+    }
+
+    public void addPreparedSpellOrCantrip(SpellDef spell) {
+        preparedSpellsAndCantrips.add(spell);
     }
 }

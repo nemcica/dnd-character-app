@@ -61,6 +61,8 @@ class PlayerCharacterServiceImplTest {
     ArmorDefRepository armorDefRepository;
     @Mock
     WeaponDefRepository weaponDefRepository;
+    @Mock
+    ClassSpellProgressionRepository classSpellProgressionRepository;
     @Spy
     AbilityScoresMapper abilityScoresMapper = Mappers.getMapper(AbilityScoresMapper.class);
     @InjectMocks
@@ -399,6 +401,8 @@ class PlayerCharacterServiceImplTest {
         private Tool backgroundTool;
         private Set<Tool> classTools;
         private List<String> carriedWeaponIds;
+        private Set<String> cantrips;
+        private Set<String> spells;
 
         RequestBuilder ids(String classId, String speciesId, String backgroundId) {
             this.classId = classId;
@@ -438,13 +442,23 @@ class PlayerCharacterServiceImplTest {
             return this;
         }
 
+        RequestBuilder cantrips(Set<String> cantrips) {
+            this.cantrips = cantrips;
+            return this;
+        }
+
+        RequestBuilder spells(Set<String> spells) {
+            this.spells = spells;
+            return this;
+        }
+
         CreateCharacterRequest build() {
             return new CreateCharacterRequest(
                     "Test", 5,
                     new AbilityScoresRequest(15, 14, 13, 12, 10, 8),
                     classId, speciesId, backgroundId,
                     bonuses, armorId, shieldId,
-                    classSkills, backgroundTool, classTools, carriedWeaponIds);
+                    classSkills, backgroundTool, classTools, carriedWeaponIds, cantrips, spells);
         }
     }
 

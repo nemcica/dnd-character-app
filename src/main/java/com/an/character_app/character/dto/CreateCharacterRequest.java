@@ -47,6 +47,12 @@ public record CreateCharacterRequest(
         Set<@NotNull Tool> classTools,
 
         @Size(max = 10)
-        List<@NotBlank String> carriedWeaponIds
+        List<@NotBlank String> carriedWeaponIds,
+
+        @Size(max = 20)
+        Set<@NotBlank String> cantrips,
+
+        @Size(max = 50)
+        Set<@NotBlank String> spells
 ) {
 }

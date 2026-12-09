@@ -10,13 +10,15 @@ import com.an.character_app.character.model.*;
 import com.an.character_app.character.repository.PlayerCharacterRepository;
 import com.an.character_app.exception.InvalidCharacterException;
 import com.an.character_app.character.mapper.AbilityScoresMapper;
+import com.an.character_app.rules.dto.SpellResponse;
+import com.an.character_app.rules.mapper.RulesMapper;
 import com.an.character_app.rules.model.*;
 import com.an.character_app.rules.model.armor.ArmorCategory;
 import com.an.character_app.rules.model.armor.ArmorDef;
 import com.an.character_app.rules.model.skill.ProficiencyLevel;
 import com.an.character_app.rules.model.skill.Skill;
 import com.an.character_app.rules.model.species.SpeciesDef;
-import com.an.character_app.rules.model.spell.SpellSlotTables;
+import com.an.character_app.rules.model.spell.*;
 import com.an.character_app.rules.model.tool.Tool;
 import com.an.character_app.rules.model.tool.ToolCategory;
 import com.an.character_app.rules.model.weapon.WeaponDef;
@@ -45,7 +47,10 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
     private final BackgroundDefRepository backgroundDefRepository;
     private final ArmorDefRepository armorDefRepository;
     private final WeaponDefRepository weaponDefRepository;
+    private final SpellDefRepository spellDefRepository;
+    private final ClassSpellProgressionRepository classSpellProgressionRepository;
     private final AbilityScoresMapper abilityScoresMapper;
+    private final RulesMapper rulesMapper;
 
     @Override
     @Transactional
@@ -66,6 +71,7 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         Set<Tool> classTools = request.classTools() == null ? Set.of() : request.classTools();
         validateClassToolChoices(playerClass, classTools);
         List<WeaponDef> carriedWeapons = resolveAndValidateWeapons(request.carriedWeaponIds());
+        validateCantripsAndSpells(request, playerClass);
 
         createdCharacter.setName(request.name());
         createdCharacter.setLevel(request.level());
@@ -82,6 +88,7 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         applyBackgroundAndClassToolProficiencies(request, createdCharacter, playerBackground, playerClass, classTools);
         applyClassArmorTraining(createdCharacter, playerClass);
         carriedWeapons.forEach(createdCharacter::addCarriedWeapon);
+        applyPreparedSpellsAndCantrips(createdCharacter, request);
 
         Long savedCharacterId = playerCharacterRepository.save(createdCharacter).getId();
 
@@ -208,6 +215,63 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         return weaponIds.stream().map(weaponMap::get).toList();
     }
 
+    private void validateCantripsAndSpells(CreateCharacterRequest request, ClassDef playerClass) {
+
+        Set<String> requestCantrips = request.cantrips() != null ? request.cantrips() : Set.of();
+        Set<String> requestSpells = request.spells() != null ? request.spells() : Set.of();
+
+        if(playerClass.getSpellCasterType() == SpellCasterType.NONE && (!requestCantrips.isEmpty() || !requestSpells.isEmpty())) {
+            throw new InvalidCharacterException("The class: " + playerClass.getName() + " doesn't have spells.");
+        }
+        if(playerClass.getSpellCasterType() == SpellCasterType.HALF_CASTER && !requestCantrips.isEmpty()) {
+            throw new InvalidCharacterException("The class: " + playerClass.getName() + " doesn't have cantrips.");
+        }
+
+        if(playerClass.getSpellCasterType() == SpellCasterType.NONE) {
+            return;
+        }
+
+        ClassSpellProgression classSpellProgression = classSpellProgressionRepository.findById(new ClassSpellProgressionId(playerClass.getId(), request.level()))
+                .orElseThrow(()->new InvalidCharacterException("This class: " + playerClass.getName() + " does not have spell progression."));
+
+        if(requestCantrips.size() > classSpellProgression.getCantripCount()) {
+            throw new InvalidCharacterException("Too many cantrips selected. You selected: " + requestCantrips.size() + ", but maximum available is: " + classSpellProgression.getCantripCount());
+        }
+        if(requestSpells.size() > classSpellProgression.getSpellCount()) {
+            throw new InvalidCharacterException("Too many spells selected. You selected: " + requestSpells.size() + ", but maximum available is: " + classSpellProgression.getSpellCount());
+        }
+
+        for(String cantripId : requestCantrips) {
+            SpellDef cantrip = spellDefRepository.findById(cantripId).orElseThrow(()->new InvalidCharacterException("Spell with id: " + cantripId + " does not exist."));
+            if(cantrip.getSpellLevel() != 0) {
+                throw new InvalidCharacterException("Selected spell: " + cantrip.getName() + " is not a cantrip.");
+            }
+            if(!cantrip.getClasses().contains(playerClass.getId())) {
+                throw new InvalidCharacterException("Selected spell: " + cantrip.getName() + " is not available for this class.");
+            }
+        }
+
+        List<Integer> spellSlots = SpellSlotTables.getSlotsPerLevel(playerClass.getSpellCasterType(), request.level());
+        int maxSpellLevel = 0;
+        for(int i = 0; i < spellSlots.size(); i++) {
+            if(spellSlots.get(i) != 0) {
+                maxSpellLevel = i + 1;
+            }
+        }
+        for(String spellId : requestSpells) {
+            SpellDef spell = spellDefRepository.findById(spellId).orElseThrow(()->new InvalidCharacterException("Spell with id: " + spellId + " does not exist."));
+            if(spell.getSpellLevel() > maxSpellLevel) {
+                throw new InvalidCharacterException("You cannot select this spell: " + spell.getName() + " since you do not have the required level spell slot.");
+            }
+            if(spell.getSpellLevel() == 0) {
+                throw new InvalidCharacterException("The selected spell: " + spell.getName() + " is a cantrip.");
+            }
+            if(!spell.getClasses().contains(playerClass.getId())) {
+                throw new InvalidCharacterException("Selected spell: " + spell.getName() + " is not available for this class.");
+            }
+        }
+    }
+
     private void applyBackgroundAbilityBonuses(CreateCharacterRequest request, PlayerCharacter createdCharacter, BackgroundDef playerBackground) {
         for (Map.Entry<Ability, Integer> e : request.backgroundAbilityBonuses().entrySet()) {
             createdCharacter.addAbilityScoreModifier(e.getKey(), e.getValue(), "BACKGROUND:" + playerBackground.getId());
@@ -246,6 +310,19 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         }
     }
 
+    private void applyPreparedSpellsAndCantrips(PlayerCharacter createdCharacter, CreateCharacterRequest request) {
+        if(request.cantrips() != null) {
+            for(SpellDef cantrip : spellDefRepository.findAllById(request.cantrips())) {
+                createdCharacter.addPreparedSpellOrCantrip(cantrip);
+            }
+        }
+        if(request.spells() != null) {
+            for(SpellDef spell : spellDefRepository.findAllById(request.spells())) {
+                createdCharacter.addPreparedSpellOrCantrip(spell);
+            }
+        }
+    }
+
     @Override
     public CharacterSheetResponse getCharacterSheet(Long id) {
         PlayerCharacter foundCharacter = playerCharacterRepository.findById(id).orElseThrow(() -> new EntityNotFoundException("Character with id: " + id + " does not exist."));
@@ -256,6 +333,9 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
         List<WeaponTrainingRuleFacts> weaponTraining = CharacterInputMapper.toWeaponTrainingFacts(foundCharacter.getCharacterClass().getWeaponTraining());
         List<CarriedWeaponResponse> carriedWeapons = collectCarriedWeapons(foundCharacter, stats);
         List<Integer> spellSlots = SpellSlotTables.getSlotsPerLevel(foundCharacter.getCharacterClass().getSpellCasterType(), foundCharacter.getLevel());
+
+        List<SpellResponse> preparedCantrips = collectPreparedCantrips(foundCharacter);
+        List<SpellResponse> preparedSpells = collectPreparedSpells(foundCharacter);
 
         return new CharacterSheetResponse(
                 foundCharacter.getId(),
@@ -269,7 +349,9 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
                 armorTraining,
                 weaponTraining,
                 carriedWeapons,
-                spellSlots
+                spellSlots,
+                preparedCantrips,
+                preparedSpells
         );
     }
 
@@ -312,6 +394,39 @@ public class PlayerCharacterServiceImpl implements PlayerCharacterService {
             ));
         }
         return carriedWeapons;
+    }
+
+    private List<SpellResponse> collectPreparedCantrips(PlayerCharacter foundCharacter) {
+        List<SpellDef> sortedCantrips = foundCharacter
+                .getPreparedSpellsAndCantrips()
+                .stream()
+                .filter(spell -> spell.getSpellLevel() == 0)
+                .sorted(Comparator.comparing(SpellDef::getName)
+                        .thenComparing(SpellDef::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+
+        List<SpellResponse> preparedCantrips = new ArrayList<>();
+        for (SpellDef spell : sortedCantrips) {
+            preparedCantrips.add(rulesMapper.toResponse(spell));
+        }
+        return preparedCantrips;
+    }
+
+    private List<SpellResponse> collectPreparedSpells(PlayerCharacter foundCharacter) {
+        List<SpellDef> sortedSpells = foundCharacter
+                .getPreparedSpellsAndCantrips()
+                .stream()
+                .filter(spell -> spell.getSpellLevel() > 0)
+                .sorted(Comparator.comparingInt(SpellDef::getSpellLevel)
+                        .thenComparing(SpellDef::getName)
+                        .thenComparing(SpellDef::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+
+        List<SpellResponse> preparedSpells = new ArrayList<>();
+        for (SpellDef spell : sortedSpells) {
+            preparedSpells.add(rulesMapper.toResponse(spell));
+        }
+        return preparedSpells;
     }
 
     @Override
