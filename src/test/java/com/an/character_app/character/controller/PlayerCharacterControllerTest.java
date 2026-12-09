@@ -133,7 +133,7 @@ class PlayerCharacterControllerTest {
                 new AbilityScoresRequest(19, 12, 14, 8, 10, 10),
                 "fighter", "human", "soldier",
                 Map.of(Ability.STR, 2, Ability.CON, 1),
-                null, null, Set.of(Skill.ATHLETICS), null, null, null);
+                null, null, Set.of(Skill.ATHLETICS), null, null, null, null, null);
 
         mockMvc.perform(post("/characters")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -167,7 +167,7 @@ class PlayerCharacterControllerTest {
                 Map.of(Ability.STR, 2, Ability.CON, 1),
                 null, null,
                 Set.of(Skill.ATHLETICS, Skill.INTIMIDATION),
-                null, null, null);
+                null, null, null, null, null);
     }
 
     private static CharacterSheetResponse sampleSheet() {
@@ -187,7 +187,7 @@ class PlayerCharacterControllerTest {
                 Set.of(ArmorCategory.LIGHT),
                 List.of(new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE)),
                 List.of(new CarriedWeaponResponse(2L, "Dagger", 7, "1d4", 3, DamageType.PIERCING,
-                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK, WeaponMastery.NICK.getDescription())), List.of());
+                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK, WeaponMastery.NICK.getDescription())), List.of(), List.of(), List.of());
     }
 
     private static Stream<Arguments> exceptionMappings() {
