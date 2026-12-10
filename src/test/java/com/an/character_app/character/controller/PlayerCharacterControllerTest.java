@@ -8,9 +8,11 @@ import com.an.character_app.character.dto.CharacterSummary;
 import com.an.character_app.character.dto.CreateCharacterRequest;
 import com.an.character_app.character.service.PlayerCharacterService;
 import com.an.character_app.exception.InvalidCharacterException;
+import com.an.character_app.rules.dto.SpellResponse;
 import com.an.character_app.rules.model.*;
 import com.an.character_app.rules.model.armor.ArmorCategory;
 import com.an.character_app.rules.model.skill.Skill;
+import com.an.character_app.rules.model.spell.SpellSchool;
 import com.an.character_app.rules.model.tool.Tool;
 import com.an.character_app.rules.model.weapon.WeaponCategory;
 import com.an.character_app.rules.model.weapon.WeaponMastery;
@@ -83,7 +85,22 @@ class PlayerCharacterControllerTest {
                 .andExpect(jsonPath("$.carriedWeapons[0].range").value("20/60"))
                 .andExpect(jsonPath("$.carriedWeapons[0].versatileDamage").isEmpty())
                 .andExpect(jsonPath("$.carriedWeapons[0].properties[0]").value("FINESSE"))
-                .andExpect(jsonPath("$.carriedWeapons[0].mastery").value("NICK"));
+                .andExpect(jsonPath("$.carriedWeapons[0].mastery").value("NICK"))
+                .andExpect(jsonPath("$.calculatedStats.spellCastingModifiers.spellAttackBonus").value(6))
+                .andExpect(jsonPath("$.calculatedStats.spellCastingModifiers.spellSaveDc").value(14))
+                .andExpect(jsonPath("$.preparedCantrips[0].id").value("fire-bolt"))
+                .andExpect(jsonPath("$.preparedCantrips[0].name").value("Fire Bolt"))
+                .andExpect(jsonPath("$.preparedCantrips[0].spellLevel").value(0))
+                .andExpect(jsonPath("$.preparedCantrips[0].spellSchool").value("EVOCATION"))
+                .andExpect(jsonPath("$.preparedCantrips[0].castingTime").value("Action"))
+                .andExpect(jsonPath("$.preparedCantrips[0].spellRange").value("120 feet"))
+                .andExpect(jsonPath("$.preparedCantrips[0].components").value("V, S"))
+                .andExpect(jsonPath("$.preparedCantrips[0].duration").value("Instantaneous"))
+                .andExpect(jsonPath("$.preparedCantrips[0].description").value("A mote of fire"))
+                .andExpect(jsonPath("$.preparedCantrips[0].classes[0]").value("wizard"))
+                .andExpect(jsonPath("$.preparedCantrips[0].source").value("PHB2024"))
+                .andExpect(jsonPath("$.preparedSpells[0].name").value("Fireball"))
+                .andExpect(jsonPath("$.preparedSpells[0].spellLevel").value(3));
     }
 
     @Test
@@ -178,7 +195,15 @@ class PlayerCharacterControllerTest {
                 Map.of(Ability.STR, 6),
                 44, 16, 2, 10, 10, 10,
                 Set.of(ArmorWarning.STEALTH_DISADVANTAGE),
-                Map.of(2L, new WeaponModifiers(7, 3)), null);
+                Map.of(2L, new WeaponModifiers(7, 3)),
+                new SpellCastingModifiers(6, 14));
+
+        List<SpellResponse> preparedCantrips = List.of(new SpellResponse(
+                "fire-bolt", "Fire Bolt", 0, SpellSchool.EVOCATION, "Action", "120 feet", "V, S",
+                "Instantaneous", "A mote of fire", Set.of("wizard"), "PHB2024"));
+        List<SpellResponse> preparedSpells = List.of(new SpellResponse(
+                "fireball", "Fireball", 3, SpellSchool.EVOCATION, "Action", "150 feet", "V, S, M",
+                "Instantaneous", "An explosion of flame", Set.of("wizard"), "PHB2024"));
 
         return new CharacterSheetResponse(
                 1L, "Tom", 5, "Human", "Fighter", "Soldier",
@@ -187,7 +212,10 @@ class PlayerCharacterControllerTest {
                 Set.of(ArmorCategory.LIGHT),
                 List.of(new WeaponTrainingRuleFacts(WeaponCategory.MARTIAL, WeaponProperty.FINESSE)),
                 List.of(new CarriedWeaponResponse(2L, "Dagger", 7, "1d4", 3, DamageType.PIERCING,
-                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK, WeaponMastery.NICK.getDescription())), List.of(), List.of(), List.of());
+                        "20/60", null, Set.of(WeaponProperty.FINESSE), WeaponMastery.NICK, WeaponMastery.NICK.getDescription())),
+                List.of(),
+                preparedCantrips,
+                preparedSpells);
     }
 
     private static Stream<Arguments> exceptionMappings() {

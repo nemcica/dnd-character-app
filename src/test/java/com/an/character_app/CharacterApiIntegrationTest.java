@@ -26,10 +26,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -132,6 +134,43 @@ public class CharacterApiIntegrationTest {
         assertThat(rows).isEqualTo(2);
     }
 
+    @Test
+    void clericSheetShowsPreparedSpellsAndSpellcastingNumbers() throws Exception {
+        Map<String, Object> cleric = cleric();
+        cleric.put("cantrips", List.of("toll-the-dead", "thaumaturgy"));                         // scrambled on purpose
+        cleric.put("spells", List.of("revivify", "bless", "spiritual-weapon", "healing-word"));
+
+        // level 5: proficiency +3. WIS 15 + 2 = 17 (+3). Save DC 8 + 3 + 3 = 14, attack bonus 3 + 3 = 6.
+        sheetOf(cleric)
+                .andExpect(jsonPath("$.calculatedStats.spellCastingModifiers.spellSaveDc").value(14))
+                .andExpect(jsonPath("$.calculatedStats.spellCastingModifiers.spellAttackBonus").value(6))
+                // cantrips by name, spells by level and then name
+                .andExpect(jsonPath("$.preparedCantrips[*].name", contains("Thaumaturgy", "Toll the Dead")))
+                .andExpect(jsonPath("$.preparedSpells[*].name",
+                        contains("Bless", "Healing Word", "Spiritual Weapon", "Revivify")))
+                // the sheet carries the whole spell, so nobody has to look it up
+                .andExpect(jsonPath("$.preparedSpells[3].id").value("revivify"))
+                .andExpect(jsonPath("$.preparedSpells[3].spellLevel").value(3))
+                .andExpect(jsonPath("$.preparedSpells[3].spellSchool").value("NECROMANCY"))
+                .andExpect(jsonPath("$.preparedSpells[3].castingTime").value("Action"))
+                .andExpect(jsonPath("$.preparedSpells[3].description").isNotEmpty());
+    }
+
+    @Test
+    void wizardSpellcastingUsesIntelligence() throws Exception {
+        Map<String, Object> wizard = wizard();
+        wizard.put("cantrips", List.of("mage-hand", "toll-the-dead"));
+        wizard.put("spells", List.of("shield", "hold-person", "misty-step"));
+
+        // level 3: proficiency +2. INT 15 + 2 = 17 (+3), WIS only +1.
+        // Save DC 8 + 2 + 3 = 13 and attack bonus 2 + 3 = 5; using WIS by mistake would give 11 and 3.
+        sheetOf(wizard)
+                .andExpect(jsonPath("$.calculatedStats.spellCastingModifiers.spellSaveDc").value(13))
+                .andExpect(jsonPath("$.calculatedStats.spellCastingModifiers.spellAttackBonus").value(5))
+                .andExpect(jsonPath("$.preparedCantrips[*].name", contains("Mage Hand", "Toll the Dead")))
+                .andExpect(jsonPath("$.preparedSpells[*].name", contains("Shield", "Hold Person", "Misty Step")));
+    }
+
     // Rejections that depend on the seeded data
 
     static Stream<Arguments> rejectedRequests() {
@@ -155,6 +194,32 @@ public class CharacterApiIntegrationTest {
         mockMvc.perform(post("/characters")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(character)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString(fragment)));
+
+        assertThat(playerCharacterRepository.count()).isZero();
+    }
+
+    static Stream<Arguments> rejectedSpellSelections() {
+        return Stream.of(
+                // Shield is on the Wizard list only
+                Arguments.of("a spell from another class's list",
+                        (Supplier<Map<String, Object>>) () -> withSpells(cleric(), List.of("shield")),
+                        "not available for this class"),
+                // Fly is level 3, and a level 3 full caster has slots up to level 2
+                Arguments.of("a spell above the highest slot level",
+                        (Supplier<Map<String, Object>>) () -> withSpells(wizard(), List.of("fly")),
+                        "required level spell slot")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("rejectedSpellSelections")
+    void spellSelectionsThatBreakTheSeededRulesAreRejectedAndSaveNothing(
+            String description, Supplier<Map<String, Object>> character, String fragment) throws Exception {
+        mockMvc.perform(post("/characters")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(character.get())))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString(fragment)));
 
@@ -254,6 +319,25 @@ public class CharacterApiIntegrationTest {
         c.put("classSkills", List.of("ACROBATICS", "ATHLETICS", "DECEPTION", "INSIGHT"));
         c.put("cantrips", Set.of());
         c.put("spells", Set.of());
+        return c;
+    }
+
+    private static Map<String, Object> withSpells(Map<String, Object> character, List<String> spells) {
+        character.put("spells", spells);
+        return character;
+    }
+
+    private static Map<String, Object> cleric() {
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("name", "Clara");
+        c.put("level", 5);
+        c.put("baseAbilityScores", Map.of("strength", 10, "dexterity", 12, "constitution", 14,
+                "intelligence", 8, "wisdom", 15, "charisma", 13));
+        c.put("classId", "cleric");
+        c.put("speciesId", "human");
+        c.put("backgroundId", "acolyte");
+        c.put("backgroundAbilityBonuses", Map.of("WIS", 2, "CHA", 1));
+        c.put("classSkills", List.of("HISTORY", "MEDICINE"));   // the Acolyte already grants Insight and Religion
         return c;
     }
 }
